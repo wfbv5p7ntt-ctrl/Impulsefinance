@@ -1,0 +1,81 @@
+# Impulse Finance — Outils financiers
+
+Application web interne du cabinet : **prévisionnel** (disponible), **valorisation** et **reporting** (à venir).
+Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces étanches, pour les cabinets confrères.
+
+## Fonctionnalités (v0.1)
+
+- **Prévisionnel mensuel sur 1 à 10 ans** : chiffre d'affaires par activité (croissance, saisonnalité, TVA, coût d'achat),
+  charges externes fixes ou en % du CA, personnel (entrées/sorties, charges patronales, augmentations), impôts et taxes,
+  investissements et amortissements, emprunts (annuités constantes, différé, emprunts existants), apports en capital et
+  en compte courant, BFR (délais clients/fournisseurs, stock), TVA au réel mensuel, IS (taux réduit PME, report des
+  déficits), dividendes.
+- **États générés** : synthèse et courbe de trésorerie, compte de résultat et SIG (annuel et mensuel), plan de trésorerie
+  mensuel, bilan, plan de financement, indicateurs (marge d'EBE, CAF, seuil de rentabilité, BFR).
+  Le moteur vérifie à chaque mois que **actif = passif** et que le plan de financement explique la variation de trésorerie.
+- **Import Pennylane** : la balance de l'exercice clos (API v2, `trial_balance`) alimente le bilan d'ouverture.
+- **Export Excel** des états.
+- **Multi-cabinets** : chaque cabinet est une organisation isolée par la sécurité de la base (RLS Postgres).
+  Rôles : administrateur, collaborateur, lecture seule.
+
+## Architecture
+
+| Élément | Choix |
+|---|---|
+| Interface et serveur | Next.js 14 (App Router), TypeScript, Tailwind |
+| Comptes et base | Supabase (Auth + Postgres avec Row Level Security), région UE |
+| Calculs | `src/lib/forecast/engine.ts` — TypeScript pur, testé (`npm test`) |
+| Hébergement conseillé | Vercel, sur un sous-domaine du site du cabinet (ex. `app.impulse-finance.fr`) |
+
+## Mise en route
+
+### 1. Supabase
+1. Créer un projet sur supabase.com (région **Europe — Paris ou Francfort**).
+2. SQL Editor → exécuter `supabase/migrations/0001_init.sql`.
+3. Authentication → Providers → Email : **désactiver « Allow new users to sign up »** (accès sur invitation seulement).
+4. Authentication → URL Configuration : Site URL = `https://app.impulse-finance.fr`, ajouter `https://app.impulse-finance.fr/**` aux Redirect URLs.
+5. Authentication → Email Templates → *Invite user* : remplacer le lien par
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/compte`
+   (même principe pour *Reset password* avec `type=recovery`).
+6. Pour des e-mails envoyés depuis le domaine du cabinet : Project Settings → Auth → SMTP (Brevo, Mailjet, Office 365…).
+
+### 2. Premier compte administrateur
+Authentication → Users → *Invite user* avec votre e-mail, puis exécuter le bloc « Amorçage » en bas du fichier SQL
+(il crée l'organisation IMPULSE FINANCE et vous en rend administrateur et administrateur de la plateforme).
+
+### 3. Déploiement Vercel
+1. vercel.com → *Add New Project* → importer ce dépôt GitHub.
+2. Variables d'environnement (voir `.env.example`) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`.
+3. Settings → Domains → ajouter `app.impulse-finance.fr`, puis créer chez votre registraire DNS l'enregistrement
+   `CNAME app → cname.vercel-dns.com`.
+4. Sur le site du cabinet, ajouter un lien « Espace outils » vers `https://app.impulse-finance.fr`.
+
+### 4. Inviter des utilisateurs
+- **Collaborateurs** : Paramètres → Inviter un utilisateur.
+- **Confrères** : Paramètres → Cabinets confrères → « Ouvrir un accès confrère ». Le confrère obtient son propre espace ;
+  ses dossiers ne sont visibles que par les membres de son cabinet.
+
+### 5. Pennylane par dossier
+Dans Pennylane (société cliente) : Paramètres → Connectivité → Développeurs → générer un jeton API v2 avec le droit
+`trial_balance:readonly`, puis le coller sur la page du dossier. Le jeton n'est lu que côté serveur.
+
+## Développement
+
+```bash
+cp .env.example .env.local   # renseigner les clés Supabase
+npm install
+npm run dev                  # http://localhost:3000
+npm test                     # tests du moteur et du mapping Pennylane
+```
+
+## Hypothèses de calcul à connaître
+- Mois de 30 jours pour les délais de paiement ; créances et dettes d'ouverture réglées le premier mois.
+- Charges sociales et TVA payées M+1 ; salaires bruts décaissés le mois même.
+- IS calculé à la clôture, payé en une fois N mois après (pas d'acomptes en v0.1).
+- Dividendes prélevés sur le résultat positif, versés 6 mois après la clôture.
+
+## Feuille de route
+1. Valorisation : DCF à partir du prévisionnel, multiples (EBE, résultat d'exploitation), actif net corrigé, synthèse et rapport PDF.
+2. Reporting : balances mensuelles Pennylane, comparaison réel / budget, tableaux de bord.
+3. Export PDF du dossier prévisionnel aux couleurs du cabinet, scénarios (pessimiste / central / optimiste), acomptes d'IS.
