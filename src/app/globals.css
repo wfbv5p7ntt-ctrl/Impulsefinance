@@ -54,3 +54,7 @@ body { @apply bg-slate-50 text-slate-800 antialiased; }
   .report-wrap { padding: 0 !important; margin: 0 !important; background: white !important; }
   .min-h-screen > div { padding: 0 !important; }
 }
+
+/* Diapositives et cartes de diagnostic à l'écran : tableaux plus lisibles que dans le PDF */
+.slide-body td, .slide-body th { font-size: 13px !important; padding: 6px 10px !important; }
+.slide-big td, .slide-big th { font-size: 15px !important; padding: 8px 12px !important; }

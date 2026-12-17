@@ -1,9 +1,10 @@
 import type { Branding } from "@/lib/branding";
 import type { ReportSettings } from "@/lib/forecast/types";
 import type { MonthData, ReportingInput } from "@/lib/reporting/types";
-import { REPORTING_SECTIONS } from "@/lib/reporting/defaults";
+import { sectionsFor } from "@/lib/reporting/defaults";
+import { bilanSlides, diagnosticBlocks, sectorBlock } from "@/components/reporting/sections";
 import { BS_CATS } from "@/lib/reporting/mapping";
-import { derive, fyLabel, indicators, topPartners, ymLabel, type ReportingView } from "@/lib/reporting/engine";
+import { derive, fyLabel, indicators, topPartners, yearlyData, ymLabel, type ReportingView } from "@/lib/reporting/engine";
 import { fmtEur, fmtPct } from "@/lib/format";
 import { PL_ROWS, PLTable, type Col } from "@/components/reporting/tables";
 import { BalanceLines, CumulativeChart, MonthlyBars, TopBars } from "@/components/reporting/charts";
@@ -19,11 +20,53 @@ export function ReportingReport({ r, v, branding, report }: { r: ReportingInput;
   const c = report.comments;
   const unit = report.unit;
   const pages: PageDef[] = [];
+  const sections = sectionsFor(r.format);
   const add = (key: string, title: string, body: React.ReactNode) =>
-    pages.push({ key, title, group: REPORTING_SECTIONS.find((x) => x.key === key)?.group ?? "", body });
+    pages.push({ key, title, group: sections.find((x) => x.key === key)?.group ?? "", body });
 
   if (!ref) {
-    return <ReportDocument pages={[]} branding={branding} report={report} company={company} period="Aucune donnée" sections={REPORTING_SECTIONS} />;
+    return <ReportDocument pages={[]} branding={branding} report={report} company={company} period="Aucune donnée" sections={sections} />;
+  }
+
+  // Formats annuels : diagnostic financier et présentation bilan
+  if (r.format !== "reporting") {
+    const ys = yearlyData(v.months).filter((y) => y.fy <= ref.fy);
+    const N = ys[ys.length - 1];
+    const P = ys.find((y) => y.fy === N.fy - 1);
+    const dN = derive(N.pl);
+    const varsY: Record<string, string> = {
+      exercice: fyLabel(N.fy, r.fiscalStartMonth), societe: company, ca: fmtEur(N.pl.revenue),
+      ecart_n1: P ? `${N.pl.revenue - P.pl.revenue >= 0 ? "+" : ""}${fmtPct((N.pl.revenue - P.pl.revenue) / Math.abs(P.pl.revenue || 1))}` : "n.d.",
+      ebe: fmtEur(dN.ebitda), resultat: fmtEur(dN.netResult), tresorerie: fmtEur(N.bs.cash),
+    };
+    const intro = report.attestation.replace(/\{(\w+)\}/g, (m, k) => varsY[k] ?? m);
+    const blocks = r.format === "diagnostic" ? diagnosticBlocks(r, v, unit, color) : bilanSlides(r, v, unit, color);
+    blocks.forEach((b, i) => {
+      if (!on(b.key)) return;
+      const note = b.notesKey ? r.comments[b.notesKey] : undefined;
+      add(b.key, b.title, (
+        <>
+          {i === 0 && intro.trim() && <div className="mb-5"><Paragraphs text={intro} /></div>}
+          {b.body}
+          <Comment text={note} color={color} />
+        </>
+      ));
+    });
+    if (on("fin")) {
+      add("fin", "Conclusion", (
+        <div className="space-y-8">
+          {report.conclusion.trim() && <Paragraphs text={report.conclusion} />}
+          <div className="rounded-lg p-6 text-white" style={{ background: color }}>
+            {branding.logo && <img src={branding.logo} alt="" className="mb-4 max-h-14 rounded bg-white p-1" />}
+            <div className="text-[15px] font-semibold">{branding.firmName}</div>
+            {branding.closingText && <p className="mt-2 whitespace-pre-line text-[12px] opacity-90">{branding.closingText}</p>}
+            {branding.address && <p className="mt-3 whitespace-pre-line text-[11px] opacity-80">{branding.address}</p>}
+          </div>
+        </div>
+      ));
+    }
+    const label = ys.length > 1 ? `Exercices ${fyLabel(ys[Math.max(0, ys.length - 3)].fy, r.fiscalStartMonth)} à ${fyLabel(N.fy, r.fiscalStartMonth)}` : `Exercice ${fyLabel(N.fy, r.fiscalStartMonth)}`;
+    return <ReportDocument pages={pages} branding={branding} report={report} company={company} period={label} sections={sections} />;
   }
   const refL = ymLabel(ref.ym);
   const s = r.fiscalStartMonth;
@@ -150,6 +193,10 @@ export function ReportingReport({ r, v, branding, report }: { r: ReportingInput;
       </>
     ));
   }
+  if (on("secteur")) {
+    const sb = sectorBlock(r, v, unit);
+    if (sb) add("secteur", sb.title, <>{sb.body}<Comment text={c.secteur} color={color} /></>);
+  }
   if (on("clients")) {
     const cl = topPartners(r, ref.fy, "clients");
     const fr = topPartners(r, ref.fy, "fournisseurs");
@@ -177,6 +224,6 @@ export function ReportingReport({ r, v, branding, report }: { r: ReportingInput;
     ));
   }
 
-  return <ReportDocument pages={pages} branding={branding} report={report} company={company} period={`Situation à fin ${refL}`} sections={REPORTING_SECTIONS} />;
+  return <ReportDocument pages={pages} branding={branding} report={report} company={company} period={`Situation à fin ${refL}`} sections={sections} />;
 }
 

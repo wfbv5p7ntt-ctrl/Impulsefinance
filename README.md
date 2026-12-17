@@ -50,6 +50,12 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
 - **Bilan** mensuel, **trésorerie** et BFR, **indicateurs** (marges, délais clients/fournisseurs/stocks, BFR en jours,
   endettement, liquidité), **top 10 clients et fournisseurs** (comptes auxiliaires).
 - **Synthèse** visuelle, commentaire du mois et **rapport mensuel PDF**.
+- **Trois formats** au choix : *Diagnostic financier* (analyse multi-exercices, SIG, bilan, tableau de financement,
+  structure financière, ratios), *Présentation bilan* (diapositives par thème avec points clés et mode plein écran pour
+  le rendez-vous de fin d'exercice), *Reporting mensuel* (indicateurs du mois, budget, N-1, atterrissage).
+- **Modèles sectoriels** : CHR, hôtellerie, BTP, commerce, services et conseil, SaaS — découpage du CA par nature,
+  indicateurs de gestion (ticket moyen, ratio matières, RevPAR, sous-traitance, taux de marque, TJM, ARR, attrition…)
+  et saisie mensuelle des données hors comptabilité.
 
 ## Architecture
 

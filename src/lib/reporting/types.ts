@@ -15,9 +15,18 @@ export interface Override {
   category: PLCat | BSCat;
 }
 
+export type ReportingFormat = "diagnostic" | "bilan" | "reporting";
+export type SectorKey = "general" | "chr" | "hotellerie" | "btp" | "commerce" | "services" | "saas";
+
 export interface ReportingInput {
   version: 1;
   companyName: string;
+  /** Format de présentation */
+  format: ReportingFormat;
+  /** Modèle sectoriel (indicateurs de gestion, découpage du CA) */
+  sector: SectorKey;
+  /** Données de gestion hors comptabilité : clé de donnée → mois (AAAA-MM) → valeur */
+  external: Record<string, Record<string, number>>;
   /** Premier mois de l'exercice (1 = janvier) */
   fiscalStartMonth: number;
   /** Libellés des comptes */

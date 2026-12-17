@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrgContext, canEdit } from "@/lib/org";
 import { createProject, deleteDossier, duplicateProject, savePennylaneToken } from "@/app/actions";
 import { PROJECT_TYPES, type ProjectType } from "@/lib/projectTypes";
+import { FORMATS } from "@/lib/reporting/defaults";
+import { SECTORS } from "@/lib/reporting/sectors";
 
 export default async function DossierPage({ params }: { params: { id: string } }) {
   const ctx = await getOrgContext();
@@ -71,6 +73,24 @@ export default async function DossierPage({ params }: { params: { id: string } }
                   ))}
                 </select>
               </div>
+              <details className="rounded-md bg-slate-50 p-3 text-sm">
+                <summary className="cursor-pointer text-slate-600">Options du reporting</summary>
+                <div className="mt-3 space-y-2">
+                  <div>
+                    <label className="label">Format</label>
+                    <select name="format" className="input" defaultValue="reporting">
+                      {FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Modèle sectoriel</label>
+                    <select name="sector" className="input" defaultValue="general">
+                      {SECTORS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                    </select>
+                  </div>
+                  <p className="text-xs text-slate-500">Modifiables ensuite dans « Données et mapping ».</p>
+                </div>
+              </details>
               <button className="btn-primary">Créer</button>
             </form>
           )}

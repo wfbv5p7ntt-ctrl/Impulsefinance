@@ -213,3 +213,31 @@ export function topPartners(input: ReportingInput, fy: number, kind: "clients" |
   const total = list.reduce((a, x) => a + x.amount, 0);
   return { list: list.slice(0, limit), total, count: list.length };
 }
+
+/** Synthèse d'un exercice : compte de résultat cumulé et bilan du dernier mois disponible */
+export interface YearData { fy: number; months: number; pl: PL; bs: BS; lastYm: string }
+
+export function yearlyData(months: MonthData[]): YearData[] {
+  const fys = [...new Set(months.map((m) => m.fy))].sort();
+  return fys.map((fy) => {
+    const ms = months.filter((m) => m.fy === fy);
+    return { fy, months: ms.length, pl: sumPL(ms.map((m) => m.pl)), bs: ms[ms.length - 1].bs, lastYm: ms[ms.length - 1].ym };
+  });
+}
+
+export const wcnOf = (b: BS) => b.inventory + b.receivables + b.otherAssets - b.payables - b.taxSocialDebts - b.otherDebts;
+
+/**
+ * Tableau de financement entre deux bilans : la variation de trésorerie est expliquée exactement par
+ * CAF − investissements nets − variation du BFR + variation de l'endettement + variation des provisions + autres variations des capitaux propres.
+ */
+export function financingTable(prev: BS, cur: BS, pl: PL) {
+  const d = derive(pl);
+  const investments = cur.fixedAssets - prev.fixedAssets + pl.depreciation;
+  const wcnChange = wcnOf(cur) - wcnOf(prev);
+  const debtChange = cur.financialDebt + cur.currentAccounts - prev.financialDebt - prev.currentAccounts;
+  const provisionsChange = cur.provisions - prev.provisions;
+  const equityOther = cur.equity - prev.equity - d.netResult;
+  const cashChange = d.caf - investments - wcnChange + debtChange + provisionsChange + equityOther;
+  return { caf: d.caf, investments, wcnChange, debtChange, provisionsChange, equityOther, cashChange, cashCheck: cur.cash - prev.cash };
+}

@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import type { ReportingInput } from "@/lib/reporting/types";
 import { parseFec } from "@/lib/reporting/fec";
-import { mergeMonths } from "@/lib/reporting/defaults";
+import { FORMATS, defaultReportingReport, mergeMonths } from "@/lib/reporting/defaults";
+import { SECTORS } from "@/lib/reporting/sectors";
 import { ALL_CATS, baseAccount, defaultBSCategory, defaultPLCategory, overrideFor, PL_CATS, BS_CATS } from "@/lib/reporting/mapping";
 import { fiscalOf, fyLabel, ymOf } from "@/lib/reporting/engine";
 import { uid } from "@/lib/forecast/defaults";
@@ -110,6 +111,36 @@ export function DataPanel({ r, update, readOnly, projectId, pennylane, forecasts
 
   return (
     <fieldset disabled={readOnly} className="space-y-6">
+      <Section title="Format et modèle sectoriel">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <span className="label">Format de présentation</span>
+            <div className="space-y-2">
+              {FORMATS.map((f) => (
+                <label key={f.key} className={`flex cursor-pointer gap-3 rounded-md border p-3 ${r.format === f.key ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>
+                  <input type="radio" checked={r.format === f.key} onChange={() => update((d) => {
+                    d.format = f.key;
+                    // Sections et titres du rapport propres au format (la charte et les textes saisis sont conservés)
+                    const def = defaultReportingReport(f.key);
+                    d.report = { ...(d.report ?? def), title: def.title, subtitle: def.subtitle, sections: def.sections, attestation: d.report?.attestation && d.report.attestation !== defaultReportingReport(r.format).attestation ? d.report.attestation : def.attestation };
+                  })} />
+                  <span><span className="block text-sm font-medium">{f.label}</span><span className="text-xs text-slate-500">{f.description}</span></span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="label">Modèle sectoriel</span>
+            <select className="input" value={r.sector} onChange={(e) => update((d) => { d.sector = e.target.value as any; })}>
+              {SECTORS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </select>
+            <p className="mt-2 text-xs text-slate-500">{SECTORS.find((x) => x.key === r.sector)?.description}</p>
+            {SECTORS.find((x) => x.key === r.sector)!.inputs.length > 0 && (
+              <p className="mt-1 text-xs text-slate-500">Données de gestion à saisir dans l'onglet « Gestion » : {SECTORS.find((x) => x.key === r.sector)!.inputs.map((i) => i.label.toLowerCase()).join(", ")}.</p>
+            )}
+          </div>
+        </div>
+      </Section>
       <div className="grid gap-6 xl:grid-cols-2">
         <Section title="Importer les données comptables" hint="Pennylane, ou un FEC de n'importe quel logiciel">
           <div className="space-y-5">

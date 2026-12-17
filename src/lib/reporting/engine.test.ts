@@ -102,3 +102,26 @@ describe("reporting", () => {
     expect(ind.dpo).toBeCloseTo((24000 / (24000 * 1.2)) * 365, 4);
   });
 });
+
+describe("formats et secteurs", () => {
+  it("tableau de financement : la variation de trésorerie est expliquée", async () => {
+    const { yearlyData, financingTable } = await import("./engine");
+    const ys = yearlyData(computeMonths(sample()));
+    const t = financingTable(ys[0].bs, ys[1].bs, ys[1].pl);
+    expect(t.cashChange).toBeCloseTo(t.cashCheck, 6);
+  });
+
+  it("indicateurs sectoriels avec données de gestion", async () => {
+    const { sectorKpis, fyMonths } = await import("./sectors");
+    const r = sample();
+    r.sector = "chr";
+    const yms = fyMonths(r, 2025);
+    r.external = { couverts: Object.fromEntries(yms.map((ym) => [ym, 1000])), places: { [yms[11]]: 40 } };
+    const months = computeMonths(r).filter((m) => m.fy === 2025);
+    const pl = months.reduce((a, m) => { for (const k in a) (a as any)[k] += (m.pl as any)[k]; return a; }, emptyPL());
+    const k = sectorKpis(r, yms, pl, months[11].bs, null);
+    expect(k.find((x) => x.key === "ticket")!.value).toBeCloseTo(120000 / 12000, 6);
+    expect(k.find((x) => x.key === "parplace")!.value).toBeCloseTo(120000 / 40, 6);
+    expect(k.find((x) => x.key === "parjour")!.value).toBeNull();
+  });
+});

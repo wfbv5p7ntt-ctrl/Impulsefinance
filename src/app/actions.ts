@@ -71,7 +71,7 @@ export async function createProject(formData: FormData) {
   const data =
     type === "previsionnel" ? emptyForecast(dossier?.name ?? "")
     : type === "valorisation" ? emptyValuation(dossier?.name ?? "")
-    : emptyReporting(dossier?.name ?? "");
+    : emptyReporting(dossier?.name ?? "", (String(formData.get("format") ?? "reporting") as any), (String(formData.get("sector") ?? "general") as any));
   const { data: created, error } = await supabase
     .from("projects")
     .insert({ org_id: ctx.orgId, dossier_id: dossierId, type, name, data, created_by: ctx.userId })
