@@ -22,3 +22,34 @@ body { @apply bg-slate-50 text-slate-800 antialiased; }
   .table-fin tr.total td:first-child { @apply bg-slate-50; }
   .table-fin tr.section td { @apply pt-4 text-xs font-semibold uppercase tracking-wide text-brand-700; }
 }
+
+/* ---------- Rapport A4 ---------- */
+.report .a4 {
+  width: 210mm;
+  min-height: 297mm;
+  margin-left: auto;
+  margin-right: auto;
+  box-shadow: 0 2px 12px rgb(15 23 42 / 0.12);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.report .table-fin th:first-child, .report .table-fin td:first-child { position: static; }
+.report .watermark {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 120px; font-weight: 800; letter-spacing: 0.2em; color: rgb(15 23 42 / 0.05);
+  transform: rotate(-35deg); pointer-events: none; z-index: 0;
+}
+.report .a4 > * { position: relative; z-index: 1; }
+.report .a4 > .watermark { position: absolute; z-index: 0; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { background: white !important; }
+  .no-print { display: none !important; }
+  .report { gap: 0; }
+  .report > * + * { margin-top: 0 !important; }
+  .report .a4 { box-shadow: none; height: 297mm; overflow: hidden; break-after: page; page-break-after: always; }
+  .report .a4:last-child { break-after: auto; page-break-after: auto; }
+  .min-h-screen { background: white !important; padding: 0 !important; }
+  .min-h-screen > div { padding: 0 !important; }
+}

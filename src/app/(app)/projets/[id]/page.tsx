@@ -3,8 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrgContext, canEdit } from "@/lib/org";
 import { ForecastEditor } from "@/components/forecast/ForecastEditor";
 import { deleteProject } from "@/app/actions";
-import { emptyForecast } from "@/lib/forecast/defaults";
-import type { ForecastInput } from "@/lib/forecast/types";
+import { normalizeForecast } from "@/lib/forecast/defaults";
 
 export default async function ProjectPage({ params }: { params: { id: string } }) {
   const ctx = await getOrgContext();
@@ -21,16 +20,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (p.type !== "previsionnel") {
     return <div className="card p-6 text-sm text-slate-600">Ce module arrive dans une prochaine version.</div>;
   }
-  // Complète les champs ajoutés dans les versions ultérieures du modèle
-  const base = emptyForecast(dossier.name);
-  const stored = (p.data ?? {}) as Partial<ForecastInput>;
-  const data: ForecastInput = {
-    ...base,
-    ...stored,
-    opening: { ...base.opening, ...(stored.opening ?? {}) },
-    wc: { ...base.wc, ...(stored.wc ?? {}) },
-    tax: { ...base.tax, ...(stored.tax ?? {}) },
-  };
+  const data = normalizeForecast(p.data, dossier.name);
 
   return (
     <div className="space-y-6">

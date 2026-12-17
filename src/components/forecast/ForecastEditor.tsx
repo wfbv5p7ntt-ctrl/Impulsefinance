@@ -8,6 +8,7 @@ import type { ForecastInput } from "@/lib/forecast/types";
 import { saveProject } from "@/app/actions";
 import { Hypotheses } from "./Hypotheses";
 import { Statements } from "./Statements";
+import { ReportPanel } from "./ReportPanel";
 
 export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
   project: { id: string; name: string; data: ForecastInput };
@@ -17,7 +18,7 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
 }) {
   const [name, setName] = useState(project.name);
   const [data, setData] = useState<ForecastInput>(project.data);
-  const [view, setView] = useState<"hyp" | "res">("hyp");
+  const [view, setView] = useState<"hyp" | "res" | "rapport">("hyp");
   const [status, setStatus] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const lastSaved = useRef(JSON.stringify([project.name, project.data]));
 
@@ -77,21 +78,22 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
             {readOnly ? "Lecture seule" : { saved: "Enregistré", dirty: "Modifications…", saving: "Enregistrement…", error: "⚠ Échec de l'enregistrement" }[status]}
           </span>
           {!readOnly && isEmpty && (
-            <button className="btn-ghost" onClick={() => setData({ ...demoForecast(), companyName: data.companyName || dossier.name })}>Charger un exemple</button>
+            <button className="btn-ghost" onClick={() => setData({ ...demoForecast(), companyName: data.companyName || dossier.name, report: data.report })}>Charger un exemple</button>
           )}
           <a className="btn-ghost" href={`/api/projets/${project.id}/export`}>Exporter Excel</a>
           <div className="flex rounded-md border border-slate-200 bg-white p-0.5">
             <button className={`btn ${view === "hyp" ? "bg-brand-600 text-white" : "text-slate-600"}`} onClick={() => setView("hyp")}>Hypothèses</button>
             <button className={`btn ${view === "res" ? "bg-brand-600 text-white" : "text-slate-600"}`} onClick={() => setView("res")}>États financiers</button>
+            <button className={`btn ${view === "rapport" ? "bg-brand-600 text-white" : "text-slate-600"}`} onClick={() => setView("rapport")}>Rapport</button>
           </div>
         </div>
       </div>
 
-      {view === "hyp"
-        ? <Hypotheses f={data} update={update} readOnly={readOnly} projectId={project.id} pennylane={pennylane} />
-        : result
-          ? <Statements result={result} />
-          : <div className="card p-6 text-sm text-red-600">Les hypothèses ne permettent pas le calcul. Vérifiez les montants saisis.</div>}
+      {view === "hyp" && <Hypotheses f={data} update={update} readOnly={readOnly} projectId={project.id} pennylane={pennylane} />}
+      {view === "res" && (result
+        ? <Statements input={data} result={result} />
+        : <div className="card p-6 text-sm text-red-600">Les hypothèses ne permettent pas le calcul. Vérifiez les montants saisis.</div>)}
+      {view === "rapport" && <ReportPanel f={data} update={update} readOnly={readOnly} projectId={project.id} saved={readOnly || status === "saved"} />}
     </div>
   );
 }

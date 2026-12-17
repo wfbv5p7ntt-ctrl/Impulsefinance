@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getOrgContext } from "@/lib/org";
 import { createPartnerFirm, inviteMember, removeMember, updateMemberRole } from "@/app/actions";
+import { BrandingForm } from "@/components/BrandingForm";
+import { normalizeBranding } from "@/lib/branding";
 
 const ROLES = [
   { v: "admin", l: "Administrateur" },
@@ -17,12 +19,14 @@ export default async function Parametres() {
     .from("memberships")
     .select("user_id, role, profiles:user_id(email, full_name)")
     .eq("org_id", ctx.orgId);
+  const { data: org } = await supabase.from("organizations").select("branding").eq("id", ctx.orgId).single();
   const { data: firms } = ctx.isPlatformAdmin
     ? await supabase.from("organizations").select("id, name, created_at").order("name")
     : { data: null };
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {ctx.role === "admin" && <BrandingForm initial={normalizeBranding(org?.branding, ctx.orgName)} />}
       <section className="card">
         <div className="border-b border-slate-200 px-5 py-3 font-medium">Utilisateurs — {ctx.orgName}</div>
         <ul className="divide-y divide-slate-100">

@@ -77,6 +77,45 @@ export function loanSchedule(loan: Loan, n: number): LoanSchedule {
   return { disbursement, interest, principal, outstanding };
 }
 
+/** CA HT mensuel de chaque ligne, selon son mode de calcul. */
+export function computeRevenueLines(input: ForecastInput, n: number, startMonth: number): number[][] {
+  const lines = input.revenues;
+  const memo = new Map<number, number[]>();
+  const weights = (seasonality: number[], m: number) => {
+    const cal = (startMonth - 1 + m) % 12;
+    const total = seasonality.length === 12 ? sum(seasonality) : 0;
+    return total > 0 ? seasonality[cal] / total : 1 / 12;
+  };
+  const resolve = (li: number, depth: number): number[] => {
+    const cached = memo.get(li);
+    if (cached) return cached;
+    const line = lines[li];
+    const out = new Array(n).fill(0);
+    if (line.mode === "pct_ligne") {
+      const ref = lines.findIndex((l) => l.id === line.refId);
+      if (ref >= 0 && ref !== li && depth < lines.length) {
+        const base = resolve(ref, depth + 1);
+        for (let m = 0; m < n; m++) out[m] = (base[m] * line.pct) / 100;
+      }
+    } else {
+      for (let m = 0; m < n; m++) {
+        const y = Math.floor(m / 12);
+        let annual = 0;
+        if (line.mode === "manuel") annual = line.amounts[y] ?? 0;
+        else if (line.mode === "volume_prix") annual = (line.volumes[y] ?? 0) * (line.prices[y] ?? 0);
+        else {
+          annual = line.year1Amount;
+          for (let i = 0; i < y; i++) annual *= 1 + (line.growth[i] ?? 0) / 100;
+        }
+        out[m] = annual * weights(line.seasonality, m);
+      }
+    }
+    memo.set(li, out);
+    return out;
+  };
+  return lines.map((_, li) => resolve(li, 0));
+}
+
 function corporateTax(taxable: number, input: ForecastInput): number {
   if (taxable <= 0) return 0;
   const { reducedRate, reducedCeiling, normalRate } = input.tax;
@@ -132,11 +171,11 @@ export function computeForecast(input: ForecastInput): ForecastResult {
   let yearResult = 0;
   let yearPreTax = 0;
 
+  const revenueByLine = computeRevenueLines(input, N, start.month);
   const months: MonthRow[] = [];
 
   for (let m = 0; m < N; m++) {
     const y = Math.floor(m / 12);
-    const calMonth = (start.month - 1 + m) % 12;
 
     // --- Chiffre d'affaires & coûts variables
     const byKind = { marchandises: 0, production: 0, services: 0 };
@@ -144,21 +183,17 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     let vatCollected = 0;
     let consumption = 0;
     let consumptionVat = 0;
-    for (const line of input.revenues) {
-      let annual = line.year1Amount;
-      for (let i = 0; i < y; i++) annual *= 1 + (line.growth[i] ?? 0) / 100;
-      const w = line.seasonality.length === 12 && sum(line.seasonality) > 0
-        ? line.seasonality[calMonth] / sum(line.seasonality)
-        : 1 / 12;
-      const amount = annual * w;
+    input.revenues.forEach((line, li) => {
+      const amount = revenueByLine[li][m];
+      const vat = (amount * line.vatRate) / 100;
       byKind[line.kind] += amount;
       revenue += amount;
-      vatCollected += (amount * line.vatRate) / 100;
+      vatCollected += vat;
+      schedule(collections, amount + vat, m, line.clientDays ?? input.wc.clientDays);
       const cost = (amount * line.costRate) / 100;
       consumption += cost;
       consumptionVat += (cost * line.vatRate) / 100;
-    }
-    schedule(collections, revenue + vatCollected, m, input.wc.clientDays);
+    });
     receivables += revenue + vatCollected;
 
     // Stocks : achats = consommation + variation de stock
@@ -185,8 +220,10 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     // --- Personnel
     let salaries = 0;
     let socialCharges = 0;
+    let headcount = 0;
     for (const s of input.staff) {
       if (m < s.startMonth || (s.endMonth !== null && m > s.endMonth)) continue;
+      headcount += s.count;
       const gross = (s.grossAnnual * s.count * Math.pow(1 + s.raise / 100, y)) / 12;
       salaries += gross;
       socialCharges += (gross * s.employerRate) / 100;
@@ -240,10 +277,20 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     cumCapital += capital;
     currentAccounts += cc;
 
+    // --- Exceptionnel
+    let excIn = 0;
+    let excOut = 0;
+    for (const x of input.exceptionals ?? []) {
+      if (x.month !== m) continue;
+      if (x.kind === "produit") excIn += x.amount;
+      else excOut += x.amount;
+    }
+    const exceptionalResult = excIn - excOut;
+
     // --- Résultat
     const ebitda = revenue - consumption - externalCharges - taxes - salaries - socialCharges;
     const operatingResult = ebitda - depreciation;
-    const preTaxResult = operatingResult - interest;
+    const preTaxResult = operatingResult - interest + exceptionalResult;
     yearPreTax += preTaxResult;
 
     let incomeTax = 0;
@@ -288,9 +335,10 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       loans: newLoans,
       capital,
       currentAccounts: cc,
+      exceptional: excIn,
       total: 0,
     };
-    cashIn.total = cashIn.customers + cashIn.loans + cashIn.capital + cashIn.currentAccounts;
+    cashIn.total = cashIn.customers + cashIn.loans + cashIn.capital + cashIn.currentAccounts + cashIn.exceptional;
 
     const cashOut = {
       suppliers: supplierPay[m],
@@ -304,12 +352,13 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       interest,
       dividends: divPay[m],
       openingDebts,
+      exceptional: excOut,
       total: 0,
     };
     cashOut.total =
       cashOut.suppliers + cashOut.salaries + cashOut.socialCharges + cashOut.vat + cashOut.taxes +
       cashOut.incomeTax + cashOut.investments + cashOut.loanPrincipal + cashOut.interest +
-      cashOut.dividends + cashOut.openingDebts;
+      cashOut.dividends + cashOut.openingDebts + cashOut.exceptional;
 
     receivables -= collections[m];
     payables -= supplierPay[m];
@@ -365,9 +414,11 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       depreciation,
       operatingResult,
       interest,
+      exceptionalResult,
       preTaxResult,
       incomeTax,
       netResult,
+      headcount,
       cashIn,
       cashOut,
       netCashFlow,
@@ -415,7 +466,8 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     const variable = consumption + input.expenses
       .filter((e) => e.mode === "pct_ca")
       .reduce((a, e) => a + (revenue * e.pctOfRevenue) / 100, 0);
-    const fixedCosts = revenue - variable - (s((r) => r.preTaxResult));
+    const exceptionalResult = s((r) => r.exceptionalResult);
+    const fixedCosts = revenue - variable - (s((r) => r.preTaxResult) - exceptionalResult);
     const cmRate = revenue > 0 ? (revenue - variable) / revenue : 0;
 
     yearsOut.push({
@@ -435,10 +487,14 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       depreciation,
       operatingResult: s((r) => r.operatingResult),
       interest: s((r) => r.interest),
+      exceptionalResult,
       preTaxResult: s((r) => r.preTaxResult),
       incomeTax: s((r) => r.incomeTax),
       netResult,
       caf,
+      headcount: s((r) => r.headcount) / 12,
+      fixedCosts,
+      variableCosts: variable,
       balance,
       workingCapitalNeed: w,
       financingPlan: {
@@ -474,5 +530,5 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     }
   }
 
-  return { months, years: yearsOut, checks: { maxBalanceGap: maxGap, minCash, minCashMonth } };
+  return { months, years: yearsOut, revenueByLine, checks: { maxBalanceGap: maxGap, minCash, minCashMonth } };
 }

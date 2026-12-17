@@ -1,9 +1,24 @@
 // Hypothèses du prévisionnel. Montants HT en euros sauf mention contraire.
 // Les index de mois partent de 0 (= premier mois du premier exercice prévisionnel).
 
+export type RevenueMode = "croissance" | "manuel" | "volume_prix" | "pct_ligne";
+
 export interface RevenueLine {
   id: string;
   name: string;
+  /** Méthode de calcul du CA annuel */
+  mode: RevenueMode;
+  /** Mode manuel : CA HT par exercice */
+  amounts: number[];
+  /** Mode volume × prix : volumes et prix unitaires HT par exercice */
+  volumes: number[];
+  prices: number[];
+  unitLabel: string;
+  /** Mode % d'une autre ligne */
+  refId: string | null;
+  pct: number;
+  /** Délai d'encaissement propre à la ligne (jours), null = délai clients général */
+  clientDays: number | null;
   /** Nature : détermine le classement dans les SIG */
   kind: "marchandises" | "production" | "services";
   /** CA HT de l'exercice 1 */
@@ -73,6 +88,46 @@ export interface Loan {
   existing: boolean;
 }
 
+export interface ExceptionalLine {
+  id: string;
+  name: string;
+  kind: "produit" | "charge";
+  amount: number;
+  month: number;
+}
+
+/** Compte de résultat réel du dernier exercice clos (import Pennylane ou saisie) */
+export interface HistoryPL {
+  label: string;
+  revenue: number;
+  consumption: number;
+  externalCharges: number;
+  taxes: number;
+  salaries: number;
+  socialCharges: number;
+  depreciation: number;
+  financialResult: number;
+  exceptionalResult: number;
+  incomeTax: number;
+}
+
+export interface ReportSettings {
+  title: string;
+  subtitle: string;
+  coverColor: string;
+  coverImage: string | null;
+  showClientLogo: boolean;
+  clientLogo: string | null;
+  draft: boolean;
+  confidential: boolean;
+  presentation: string;
+  attestation: string;
+  conclusion: string;
+  comments: Record<string, string>;
+  sections: Record<string, boolean>;
+  unit: "eur" | "keur";
+}
+
 export interface Funding {
   id: string;
   name: string;
@@ -110,7 +165,10 @@ export interface ForecastInput {
   investments: Investment[];
   loans: Loan[];
   fundings: Funding[];
+  exceptionals: ExceptionalLine[];
   opening: OpeningBalance;
+  history: HistoryPL | null;
+  report?: ReportSettings;
   wc: {
     clientDays: number;
     supplierDays: number;
@@ -144,11 +202,13 @@ export interface MonthRow {
   depreciation: number;
   operatingResult: number;
   interest: number;
+  exceptionalResult: number;
   preTaxResult: number;
   incomeTax: number;
   netResult: number;
+  headcount: number;
   // Trésorerie
-  cashIn: { customers: number; loans: number; capital: number; currentAccounts: number; total: number };
+  cashIn: { customers: number; loans: number; capital: number; currentAccounts: number; exceptional: number; total: number };
   cashOut: {
     suppliers: number;
     salaries: number;
@@ -161,6 +221,7 @@ export interface MonthRow {
     interest: number;
     dividends: number;
     openingDebts: number;
+    exceptional: number;
     total: number;
   };
   netCashFlow: number;
@@ -209,10 +270,14 @@ export interface YearSummary {
   depreciation: number;
   operatingResult: number;
   interest: number;
+  exceptionalResult: number;
   preTaxResult: number;
   incomeTax: number;
   netResult: number;
   caf: number;
+  headcount: number;
+  fixedCosts: number;
+  variableCosts: number;
   balance: BalanceSheet;
   workingCapitalNeed: number;
   financingPlan: {
@@ -239,5 +304,7 @@ export interface YearSummary {
 export interface ForecastResult {
   months: MonthRow[];
   years: YearSummary[];
+  /** CA mensuel HT par ligne (même ordre que input.revenues) */
+  revenueByLine: number[][];
   checks: { maxBalanceGap: number; minCash: number; minCashMonth: string };
 }

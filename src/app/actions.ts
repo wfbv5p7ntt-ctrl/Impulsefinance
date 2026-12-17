@@ -183,3 +183,16 @@ export async function updateProfile(formData: FormData) {
   }
   redirect("/compte?ok=1");
 }
+
+// ---------------------------------------------------------------- Charte du cabinet
+
+export async function saveBranding(branding: Record<string, unknown>) {
+  const ctx = await getOrgContext();
+  if (ctx.role !== "admin") return { ok: false, error: "Réservé aux administrateurs du cabinet" };
+  const logo = branding.logo;
+  if (typeof logo === "string" && logo.length > 600_000) return { ok: false, error: "Logo trop lourd (600 Ko maximum)" };
+  const { error } = await createClient().from("organizations").update({ branding }).eq("id", ctx.orgId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/parametres");
+  return { ok: true };
+}

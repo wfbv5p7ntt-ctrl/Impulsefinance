@@ -1,4 +1,5 @@
-import type { OpeningBalance } from "./forecast/types";
+import type { ExpenseLine, HistoryPL, OpeningBalance, RevenueLine, StaffLine } from "./forecast/types";
+import { newRevenueLine, uid } from "./forecast/defaults";
 
 const BASE = "https://app.pennylane.com/api/external/v2";
 
@@ -45,7 +46,30 @@ export interface MappedBalance {
   existingLoans: number;
   equityInBooks: number;
   accountsCount: number;
+  history: HistoryPL;
+  suggested: {
+    revenues: RevenueLine[];
+    expenses: ExpenseLine[];
+    staff: StaffLine[];
+    taxesAnnual: number;
+  };
 }
+
+/** Libellés des comptes de charges et produits du plan comptable général (niveau 3 chiffres). */
+const PCG: Record<string, string> = {
+  "701": "Ventes de produits finis", "702": "Ventes de produits intermédiaires", "703": "Ventes de produits résiduels",
+  "704": "Travaux", "705": "Études", "706": "Prestations de services", "707": "Ventes de marchandises",
+  "708": "Produits des activités annexes", "709": "Rabais, remises et ristournes accordés",
+  "604": "Sous-traitance et prestations", "605": "Achats de matériel et travaux", "606": "Achats non stockés (fournitures, énergie)",
+  "611": "Sous-traitance générale", "612": "Crédit-bail", "613": "Locations", "614": "Charges locatives",
+  "615": "Entretien et réparations", "616": "Assurances", "617": "Études et recherches", "618": "Documentation et séminaires",
+  "619": "Rabais obtenus sur services", "621": "Personnel extérieur", "622": "Honoraires", "623": "Publicité et communication",
+  "624": "Transports", "625": "Déplacements, missions et réceptions", "626": "Frais postaux et télécommunications",
+  "627": "Services bancaires", "628": "Charges externes diverses", "651": "Redevances et licences", "658": "Charges de gestion diverses",
+};
+const NO_VAT = new Set(["616", "627", "612", "651", "658"]);
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Regroupe la balance (plan comptable général) dans les rubriques du bilan d'ouverture. */
 export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
@@ -62,6 +86,10 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
   };
   let loans = 0;
   let equity = 0;
+  const h: HistoryPL = { label: "Réel N-1", revenue: 0, consumption: 0, externalCharges: 0, taxes: 0, salaries: 0, socialCharges: 0, depreciation: 0, financialResult: 0, exceptionalResult: 0, incomeTax: 0 };
+  const revenueBy = new Map<string, number>();
+  const expenseBy = new Map<string, number>();
+  let goodsConsumption = 0;
 
   for (const r of rows) {
     const n = r.number.replace(/\s/g, "");
@@ -90,13 +118,80 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
     } else if (c1 === "6" || c1 === "7") {
       equity += -bal; // résultat de l'exercice non encore affecté
       if (n.startsWith("6811")) o.existingDepreciation += bal;
+      const c3 = n.slice(0, 3);
+      if (c2 === "70") {
+        h.revenue += -bal;
+        revenueBy.set(c3, (revenueBy.get(c3) ?? 0) - bal);
+      } else if (c2 === "71" || c2 === "72" || c2 === "74" || c2 === "75" || c2 === "79") {
+        h.externalCharges += bal; // autres produits d'exploitation : en diminution des charges
+      } else if (["601", "602", "603", "607", "608", "609"].includes(c3)) {
+        h.consumption += bal;
+        if (c3 === "607" || n.startsWith("6037")) goodsConsumption += bal;
+      } else if (c2 === "60" || c2 === "61" || c2 === "62" || c2 === "65") {
+        h.externalCharges += bal;
+        expenseBy.set(c3, (expenseBy.get(c3) ?? 0) + bal);
+      } else if (c2 === "63") h.taxes += bal;
+      else if (["641", "642", "643", "644", "648"].includes(c3)) h.salaries += bal;
+      else if (c2 === "64") h.socialCharges += bal;
+      else if (c2 === "68" || c2 === "78") {
+        if (n.startsWith("687") || n.startsWith("787")) h.exceptionalResult -= bal;
+        else if (n.startsWith("686") || n.startsWith("786")) h.financialResult -= bal;
+        else h.depreciation += bal;
+      } else if (c2 === "66" || c2 === "76") h.financialResult -= bal;
+      else if (c2 === "67" || c2 === "77") h.exceptionalResult -= bal;
+      else if (c2 === "69") h.incomeTax += bal;
     }
   }
-  const round = (x: number) => Math.round(x * 100) / 100;
+  const history = Object.fromEntries(Object.entries(h).map(([k, v]) => [k, typeof v === "number" ? r2(v) : v])) as unknown as HistoryPL;
+
+  // Hypothèses suggérées : exercice 1 = réel N-1, sans croissance (à ajuster)
+  const revenues = [...revenueBy.entries()]
+    .filter(([, v]) => Math.abs(v) >= 1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([acc, v]) =>
+      newRevenueLine(3, {
+        name: PCG[acc] ?? `Produits ${acc}`,
+        kind: acc === "707" ? "marchandises" : acc === "706" || acc === "705" || acc === "708" ? "services" : "production",
+        year1Amount: r2(v),
+        costRate: acc === "707" && v > 0 ? r2((goodsConsumption / v) * 100) : 0,
+      }),
+    );
+  // Consommation de matières non rattachée aux marchandises : rapportée au CA de production
+  const otherConsumption = h.consumption - goodsConsumption;
+  const prodTotal = revenues.filter((r) => r.kind !== "marchandises").reduce((a, r) => a + r.year1Amount, 0);
+  if (otherConsumption > 0 && prodTotal > 0) {
+    revenues.filter((r) => r.kind !== "marchandises").forEach((r) => { r.costRate = r2((otherConsumption / prodTotal) * 100); });
+  }
+  const expenses: ExpenseLine[] = [...expenseBy.entries()]
+    .filter(([, v]) => Math.abs(v) >= 1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([acc, v]) => ({
+      id: uid(),
+      name: PCG[acc] ?? `Charges ${acc}`,
+      category: acc,
+      mode: "fixe" as const,
+      annualAmount: r2(v),
+      pctOfRevenue: 0,
+      growth: 2,
+      vatRate: NO_VAT.has(acc) ? 0 : 20,
+    }));
+  const staff: StaffLine[] = h.salaries > 0 ? [{
+    id: uid(),
+    name: "Effectif existant (masse salariale N-1)",
+    count: 1,
+    grossAnnual: r2(h.salaries),
+    employerRate: r2((h.socialCharges / h.salaries) * 100),
+    raise: 2,
+    startMonth: 0,
+    endMonth: null,
+  }] : [];
+
   return {
-    opening: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, round(v)])) as Partial<OpeningBalance>,
-    existingLoans: round(loans),
-    equityInBooks: round(equity),
+    opening: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, r2(v)])) as Partial<OpeningBalance>,
+    existingLoans: r2(loans),
+    equityInBooks: r2(equity),
     accountsCount: rows.length,
+    history,
+    suggested: { revenues, expenses, staff, taxesAnnual: r2(h.taxes) },
   };
 }

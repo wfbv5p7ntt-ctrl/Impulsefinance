@@ -1,9 +1,11 @@
 "use client";
 
-import type { ForecastInput, RevenueLine } from "@/lib/forecast/types";
-import { uid } from "@/lib/forecast/defaults";
+import type { ForecastInput, RevenueLine, RevenueMode } from "@/lib/forecast/types";
+import { newRevenueLine, uid } from "@/lib/forecast/defaults";
+import { yearLabel } from "@/lib/forecast/engine";
+import { fmtEur } from "@/lib/format";
 import { MonthSelect, NumberField, RemoveButton, Section, TextField } from "./fields";
-import { PennylaneImport } from "./PennylaneImport";
+import { PennylaneImport, type ImportChoice } from "./PennylaneImport";
 
 export type Update = (fn: (d: ForecastInput) => void) => void;
 
@@ -14,6 +16,46 @@ const KINDS: { v: RevenueLine["kind"]; l: string }[] = [
   { v: "marchandises", l: "Ventes de marchandises" },
 ];
 const VAT = [20, 10, 5.5, 2.1, 0];
+const MODES: { v: RevenueMode; l: string; d: string }[] = [
+  { v: "croissance", l: "Montant et croissance", d: "CA de l'exercice 1 puis taux de croissance annuels" },
+  { v: "manuel", l: "Montants par exercice", d: "Vous saisissez le CA HT de chaque exercice" },
+  { v: "volume_prix", l: "Volume × prix unitaire", d: "Quantités vendues multipliées par un prix HT" },
+  { v: "pct_ligne", l: "% d'une autre ligne", d: "Remises, pénalités, ventes additionnelles…" },
+];
+
+export const STEPS = [
+  ["h-general", "Paramètres"],
+  ["h-ca", "Chiffre d'affaires"],
+  ["h-charges", "Charges externes et taxes"],
+  ["h-personnel", "Personnel"],
+  ["h-invest", "Investissements"],
+  ["h-financement", "Financements"],
+  ["h-exceptionnel", "Exceptionnel"],
+  ["h-bfr", "BFR, IS et dividendes"],
+  ["h-ouverture", "Bilan d'ouverture et réel N-1"],
+] as const;
+
+function resizeYears(d: ForecastInput, years: number) {
+  const fit = (a: number[], n: number) => Array.from({ length: n }, (_, i) => a[i] ?? a[a.length - 1] ?? 0);
+  d.years = years;
+  d.revenues.forEach((r) => {
+    r.growth = Array.from({ length: years - 1 }, (_, i) => r.growth[i] ?? 0);
+    r.amounts = fit(r.amounts, years);
+    r.volumes = fit(r.volumes, years);
+    r.prices = fit(r.prices, years);
+  });
+}
+
+export function applyImport(d: ForecastInput, c: ImportChoice) {
+  if (c.opening) d.opening = { ...d.opening, ...c.data.opening };
+  if (c.history) d.history = { ...c.data.history, label: c.periodLabel };
+  if (c.prefill) {
+    d.revenues = c.data.suggested.revenues.map((r) => newRevenueLine(d.years, { ...r, growth: Array(d.years - 1).fill(0) }));
+    d.expenses = c.data.suggested.expenses;
+    d.staff = c.data.suggested.staff;
+    d.taxesAnnual = c.data.suggested.taxesAnnual;
+  }
+}
 
 function VatSelect({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   return (
@@ -31,10 +73,24 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
   const N = f.years * 12;
   const add = (label: string, onClick: () => void) =>
     readOnly ? null : <button type="button" className="btn-ghost text-brand-700" onClick={onClick}>+ {label}</button>;
+  const yl = (y: number) => yearLabel(f.startDate, y).replace("Exercice ", "");
 
   return (
-    <fieldset disabled={readOnly} className="space-y-6">
-      <Section title="Paramètres généraux">
+    <div className="grid gap-6 lg:grid-cols-[210px_1fr]">
+    <nav className="hidden lg:block">
+      <ol className="sticky top-20 space-y-0.5 text-sm">
+        {STEPS.map(([id, label], i) => (
+          <li key={id}>
+            <a href={`#${id}`} className="flex gap-2 rounded px-2 py-1.5 text-slate-600 hover:bg-white hover:text-brand-700">
+              <span className="w-5 text-xs tabular-nums text-slate-400">{String(i + 1).padStart(2, "0")}</span>{label}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+    <fieldset disabled={readOnly} className="min-w-0 space-y-6">
+      <div id="h-general" className="scroll-mt-20" />
+      <Section title="Paramètres généraux" action={readOnly ? null : <PennylaneImport projectId={projectId} enabled={pennylane} startDate={f.startDate} onImport={(c) => update((d) => applyImport(d, c))} />}>
         <div className="flex flex-wrap gap-6">
           <div>
             <label className="label">Société</label>
@@ -46,19 +102,15 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
           </div>
           <div>
             <label className="label">Durée</label>
-            <select className="input w-32" value={f.years} onChange={(e) => update((d) => {
-              d.years = Number(e.target.value);
-              d.revenues.forEach((r) => { r.growth = Array.from({ length: d.years - 1 }, (_, i) => r.growth[i] ?? 0); });
-            })}>
+            <select className="input w-32" value={f.years} onChange={(e) => update((d) => resizeYears(d, Number(e.target.value)))}>
               {[1, 2, 3, 4, 5, 7, 10].map((y) => <option key={y} value={y}>{y} an{y > 1 ? "s" : ""}</option>)}
             </select>
           </div>
         </div>
       </Section>
 
-      <Section title="Chiffre d'affaires" hint="Montants HT de l'exercice 1, croissance pour les exercices suivants" action={add("Ligne de CA", () => update((d) => {
-        d.revenues.push({ id: uid(), name: "Nouvelle activité", kind: "services", year1Amount: 0, growth: Array(d.years - 1).fill(0), seasonality: [], vatRate: 20, costRate: 0 });
-      }))}>
+      <div id="h-ca" className="scroll-mt-20" />
+      <Section title="Chiffre d'affaires" hint="Une ligne par activité ; les montants négatifs (remises, pénalités) sont admis" action={add("Ligne de CA", () => update((d) => { d.revenues.push(newRevenueLine(d.years)); }))}>
         {f.revenues.length === 0 ? <p className="text-sm text-slate-500">Aucune ligne de chiffre d'affaires.</p> : (
           <div className="space-y-4">
             {f.revenues.map((r, i) => (
@@ -69,37 +121,99 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
                     <TextField value={r.name} onChange={(v) => update((d) => { d.revenues[i].name = v; })} />
                   </div>
                   <div>
-                    <label className="label">Nature</label>
+                    <label className="label">Méthode</label>
+                    <select className="input w-56" value={r.mode} title={MODES.find((m) => m.v === r.mode)?.d} onChange={(e) => update((d) => { d.revenues[i].mode = e.target.value as RevenueMode; })}>
+                      {MODES.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Catégorie SIG</label>
                     <select className="input w-52" value={r.kind} onChange={(e) => update((d) => { d.revenues[i].kind = e.target.value as RevenueLine["kind"]; })}>
                       {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label className="label">CA exercice 1</label>
-                    <NumberField value={r.year1Amount} suffix="€" width="w-36" onChange={(n) => update((d) => { d.revenues[i].year1Amount = n; })} />
-                  </div>
-                  {r.growth.map((g, gi) => (
-                    <div key={gi}>
-                      <label className="label">Croiss. ex. {gi + 2}</label>
-                      <NumberField value={g} suffix="%" width="w-24" onChange={(n) => update((d) => { d.revenues[i].growth[gi] = n; })} />
+                  <RemoveButton onClick={() => update((d) => { d.revenues.splice(i, 1); })} />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-end gap-3 rounded bg-slate-50 p-3">
+                  {r.mode === "croissance" && (
+                    <>
+                      <div>
+                        <label className="label">CA {yl(0)}</label>
+                        <NumberField value={r.year1Amount} suffix="€" width="w-36" onChange={(n) => update((d) => { d.revenues[i].year1Amount = n; })} />
+                      </div>
+                      {r.growth.map((g, gi) => (
+                        <div key={gi}>
+                          <label className="label">Croiss. {yl(gi + 1)}</label>
+                          <NumberField value={g} suffix="%" width="w-24" onChange={(n) => update((d) => { d.revenues[i].growth[gi] = n; })} />
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  {r.mode === "manuel" && r.amounts.map((a, ai) => (
+                    <div key={ai}>
+                      <label className="label">CA {yl(ai)}</label>
+                      <NumberField value={a} suffix="€" width="w-36" onChange={(n) => update((d) => { d.revenues[i].amounts[ai] = n; })} />
                     </div>
                   ))}
+                  {r.mode === "volume_prix" && (
+                    <table className="text-sm">
+                      <thead>
+                        <tr>
+                          <th className="pr-3 text-left"><input className="input w-32 py-1 text-xs" value={r.unitLabel} onChange={(e) => update((d) => { d.revenues[i].unitLabel = e.target.value; })} title="Unité (jours, colis, abonnés…)" /></th>
+                          {r.volumes.map((_, yi) => <th key={yi} className="pr-3 text-right text-xs font-medium uppercase tracking-wide text-slate-500">{yl(yi)}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr><td className="pr-3 text-slate-600">Volumes</td>{r.volumes.map((v, yi) => <td key={yi} className="py-0.5 pr-3"><NumberField value={v} width="w-28" onChange={(n) => update((d) => { d.revenues[i].volumes[yi] = n; })} /></td>)}</tr>
+                        <tr><td className="pr-3 text-slate-600">Prix unitaire HT</td>{r.prices.map((v, yi) => <td key={yi} className="py-0.5 pr-3"><NumberField value={v} suffix="€" width="w-28" onChange={(n) => update((d) => { d.revenues[i].prices[yi] = n; })} /></td>)}</tr>
+                        <tr><td className="pr-3 text-xs text-slate-500">CA HT</td>{r.volumes.map((v, yi) => <td key={yi} className="pr-3 text-right text-xs tabular-nums text-slate-500">{fmtEur(v * (r.prices[yi] ?? 0))}</td>)}</tr>
+                      </tbody>
+                    </table>
+                  )}
+                  {r.mode === "pct_ligne" && (
+                    <>
+                      <div>
+                        <label className="label">Ligne de référence</label>
+                        <select className="input w-64" value={r.refId ?? ""} onChange={(e) => update((d) => { d.revenues[i].refId = e.target.value || null; })}>
+                          <option value="">— Choisir —</option>
+                          {f.revenues.filter((o) => o.id !== r.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">Pourcentage</label>
+                        <NumberField value={r.pct} suffix="%" width="w-24" onChange={(n) => update((d) => { d.revenues[i].pct = n; })} />
+                      </div>
+                      <p className="text-xs text-slate-500">Saisissez un % négatif pour une remise ou une pénalité.</p>
+                    </>
+                  )}
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-end gap-3">
                   <div>
                     <label className="label">TVA</label>
                     <VatSelect value={r.vatRate} onChange={(n) => update((d) => { d.revenues[i].vatRate = n; })} />
                   </div>
                   <div>
-                    <label className="label">Coût d'achat</label>
+                    <label className="label">Coût variable</label>
                     <NumberField value={r.costRate} suffix="%" width="w-24" onChange={(n) => update((d) => { d.revenues[i].costRate = n; })} />
                   </div>
-                  <RemoveButton onClick={() => update((d) => { d.revenues.splice(i, 1); })} />
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                  <label className="flex items-center gap-2 text-slate-600">
+                  <div>
+                    <label className="label">Encaissement</label>
+                    <select className="input w-44" value={r.clientDays === null ? "" : r.clientDays} onChange={(e) => update((d) => { d.revenues[i].clientDays = e.target.value === "" ? null : Number(e.target.value); })}>
+                      <option value="">Délai général ({f.wc.clientDays} j)</option>
+                      <option value="0">Comptant</option>
+                      <option value="30">30 jours</option>
+                      <option value="45">45 jours</option>
+                      <option value="60">60 jours</option>
+                      <option value="90">90 jours</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-2 pb-2 text-sm text-slate-600">
                     <input type="checkbox" checked={r.seasonality.length === 12} onChange={(e) => update((d) => {
                       d.revenues[i].seasonality = e.target.checked ? Array(12).fill(1) : [];
                     })} />
-                    Saisonnalité (poids par mois civil)
+                    Saisonnalité
                   </label>
                   {r.seasonality.length === 12 && r.seasonality.map((w, wi) => (
                     <div key={wi} className="flex flex-col items-center">
@@ -114,6 +228,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
         )}
       </Section>
 
+      <div id="h-charges" className="scroll-mt-20" />
       <Section title="Charges externes" hint="Fixes (montant annuel HT) ou variables (% du CA)" action={add("Charge", () => update((d) => {
         d.expenses.push({ id: uid(), name: "Nouvelle charge", category: "", mode: "fixe", annualAmount: 0, pctOfRevenue: 0, growth: 0, vatRate: 20 });
       }))}>
@@ -151,6 +266,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
         </div>
       </Section>
 
+      <div id="h-personnel" className="scroll-mt-20" />
       <Section title="Personnel" hint="Salaire brut annuel par personne ; charges patronales en % du brut" action={add("Poste", () => update((d) => {
         d.staff.push({ id: uid(), name: "Nouveau poste", count: 1, grossAnnual: 0, employerRate: 42, raise: 2, startMonth: 0, endMonth: null });
       }))}>
@@ -175,6 +291,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
         )}
       </Section>
 
+      <div id="h-invest" className="scroll-mt-20" />
       <Section title="Investissements" hint="Montant HT, amortissement linéaire" action={add("Investissement", () => update((d) => {
         d.investments.push({ id: uid(), name: "Nouvel investissement", amount: 0, month: 0, years: 5, vatRate: 20 });
       }))}>
@@ -197,6 +314,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
         )}
       </Section>
 
+      <div id="h-financement" className="scroll-mt-20" />
       <Section title="Financements" hint="Emprunts (annuités constantes, différé possible) et apports" action={
         <div className="flex gap-1">
           {add("Emprunt", () => update((d) => {
@@ -252,8 +370,36 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
         {f.loans.length === 0 && f.fundings.length === 0 && <p className="text-sm text-slate-500">Aucun financement.</p>}
       </Section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="BFR et fiscalité">
+      <div id="h-exceptionnel" className="scroll-mt-20" />
+      <Section title="Exceptionnel" hint="Cessions, indemnités, litiges… (hors TVA)" action={add("Élément", () => update((d) => {
+        d.exceptionals.push({ id: uid(), name: "Élément exceptionnel", kind: "produit", amount: 0, month: 0 });
+      }))}>
+        {f.exceptionals.length === 0 ? <p className="text-sm text-slate-500">Aucun élément exceptionnel.</p> : (
+          <table className="w-full">
+            <thead><tr><Th>Libellé</Th><Th>Nature</Th><Th>Montant</Th><Th>Date</Th><Th /></tr></thead>
+            <tbody>
+              {f.exceptionals.map((x, i) => (
+                <tr key={x.id}>
+                  <td className="py-1 pr-3"><TextField value={x.name} onChange={(v) => update((d) => { d.exceptionals[i].name = v; })} /></td>
+                  <td className="py-1 pr-3">
+                    <select className="input w-36" value={x.kind} onChange={(e) => update((d) => { d.exceptionals[i].kind = e.target.value as "produit" | "charge"; })}>
+                      <option value="produit">Produit</option>
+                      <option value="charge">Charge</option>
+                    </select>
+                  </td>
+                  <td className="py-1 pr-3"><NumberField value={x.amount} suffix="€" width="w-36" onChange={(n) => update((d) => { d.exceptionals[i].amount = n; })} /></td>
+                  <td className="py-1 pr-3"><MonthSelect start={f.startDate} months={N} value={x.month} onChange={(m) => update((d) => { d.exceptionals[i].month = m ?? 0; })} /></td>
+                  <td className="py-1"><RemoveButton onClick={() => update((d) => { d.exceptionals.splice(i, 1); })} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+
+      <div id="h-bfr" className="scroll-mt-20" />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Section title="BFR, IS et dividendes">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <label className="flex items-center justify-between gap-2">Délai clients (jours)<NumberField value={f.wc.clientDays} width="w-20" onChange={(n) => update((d) => { d.wc.clientDays = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Délai fournisseurs (jours)<NumberField value={f.wc.supplierDays} width="w-20" onChange={(n) => update((d) => { d.wc.supplierDays = n; })} /></label>
@@ -267,7 +413,8 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
           <p className="mt-3 text-xs text-slate-500">TVA au réel mensuel (payée M+1), charges sociales payées M+1, IS payé en une fois après la clôture.</p>
         </Section>
 
-        <Section title="Bilan d'ouverture" hint="Dernier bilan clos. Les capitaux propres sont déduits." action={readOnly ? null : <PennylaneImport projectId={projectId} enabled={pennylane} startDate={f.startDate} onImport={(o) => update((d) => { d.opening = { ...d.opening, ...o }; })} />}>
+        <div id="h-ouverture" className="scroll-mt-20" />
+        <Section title="Bilan d'ouverture" hint="Dernier bilan clos. Les capitaux propres sont déduits.">
           <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
             {([
               ["fixedAssetsNet", "Immobilisations nettes"],
@@ -289,6 +436,28 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
           <p className="mt-3 text-xs text-slate-500">Les emprunts en cours se saisissent dans Financements avec la case « Existant » (capital restant dû).</p>
         </Section>
       </div>
+
+      <Section title="Compte de résultat réel N-1" hint="Colonne de comparaison dans les états et le rapport" action={
+        readOnly ? null : f.history
+          ? <button type="button" className="btn-danger" onClick={() => update((d) => { d.history = null; })}>Retirer</button>
+          : <button type="button" className="btn-ghost text-brand-700" onClick={() => update((d) => { d.history = { label: "Réel N-1", revenue: 0, consumption: 0, externalCharges: 0, taxes: 0, salaries: 0, socialCharges: 0, depreciation: 0, financialResult: 0, exceptionalResult: 0, incomeTax: 0 }; })}>+ Saisir à la main</button>
+      }>
+        {!f.history ? <p className="text-sm text-slate-500">Aucun réel. Utilisez « Repartir de Pennylane » ou saisissez-le à la main.</p> : (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+            <label className="flex items-center justify-between gap-2">Libellé<TextField value={f.history.label} className="w-36" onChange={(v) => update((d) => { d.history!.label = v; })} /></label>
+            {([
+              ["revenue", "Chiffre d'affaires"], ["consumption", "Achats consommés"], ["externalCharges", "Charges externes"],
+              ["taxes", "Impôts et taxes"], ["salaries", "Salaires"], ["socialCharges", "Charges sociales"],
+              ["depreciation", "Dotations"], ["financialResult", "Résultat financier"], ["exceptionalResult", "Résultat exceptionnel"], ["incomeTax", "IS"],
+            ] as const).map(([k, l]) => (
+              <label key={k} className="flex items-center justify-between gap-2">{l}
+                <NumberField value={f.history![k]} suffix="€" width="w-32" onChange={(n) => update((d) => { d.history![k] = n; })} />
+              </label>
+            ))}
+          </div>
+        )}
+      </Section>
     </fieldset>
+    </div>
   );
 }
