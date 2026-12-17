@@ -36,7 +36,7 @@ export function FinTable<T>({ columns, rows, data, unit = "eur", variations = fa
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => r.kind === "section" ? (
+          {rows.filter((r) => !r.hideIfZero || data.some((d) => Math.abs(r.get(d)) > 0.5)).map((r, i) => r.kind === "section" ? (
             <tr key={i} className="section"><td className={cell} colSpan={columns.length + varPairs.length + 1}>{r.label}</td></tr>
           ) : (
             <tr key={i} className={r.kind === "total" ? "total" : ""}>

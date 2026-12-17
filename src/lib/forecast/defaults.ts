@@ -143,7 +143,7 @@ export function emptyForecast(companyName = ""): ForecastInput {
       otherDebts: 0,
     },
     wc: { clientDays: 30, supplierDays: 30, stockDays: 0 },
-    tax: { reducedRate: 15, reducedCeiling: 42500, normalRate: 25, paymentDelayMonths: 5, installments: true },
+    tax: { reducedRate: 15, reducedCeiling: 42500, normalRate: 25, paymentDelayMonths: 5, installments: true, smeOwnership: true },
     payoutRatio: 0,
   };
 }

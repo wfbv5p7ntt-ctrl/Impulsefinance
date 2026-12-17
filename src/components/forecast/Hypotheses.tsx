@@ -405,6 +405,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
             <label className="flex items-center justify-between gap-2">Délai clients (jours)<NumberField value={f.wc.clientDays} width="w-20" onChange={(n) => update((d) => { d.wc.clientDays = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Délai fournisseurs (jours)<NumberField value={f.wc.supplierDays} width="w-20" onChange={(n) => update((d) => { d.wc.supplierDays = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Stock (jours d'achats)<NumberField value={f.wc.stockDays} width="w-20" onChange={(n) => update((d) => { d.wc.stockDays = n; })} /></label>
+            <label className="col-span-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={f.tax.smeOwnership !== false} onChange={(e) => update((d) => { d.tax.smeOwnership = e.target.checked; })} /><span>Capital entièrement libéré et détenu à 75 % au moins par des personnes physiques<span className="block text-xs text-slate-500">Conditionne le taux réduit (CA &lt; 10 M€) et l'exonération de la contribution sociale de 3,3 % (CA ≤ 7,63 M€)</span></span></label>
             <label className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={f.tax.installments !== false} onChange={(e) => update((d) => { d.tax.installments = e.target.checked; })} />Acomptes d'IS trimestriels (25 % de l'IS N-1, dispense sous 3 000 €)</label>
             <label className="flex items-center justify-between gap-2">Solde d'IS (mois après clôture ; 5 si clôture au 31/12)<NumberField value={f.tax.paymentDelayMonths} width="w-20" onChange={(n) => update((d) => { d.tax.paymentDelayMonths = n; })} /></label>
             <label className="flex items-center justify-between gap-2">IS taux réduit<NumberField value={f.tax.reducedRate} suffix="%" width="w-20" onChange={(n) => update((d) => { d.tax.reducedRate = n; })} /></label>
@@ -412,7 +413,7 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
             <label className="flex items-center justify-between gap-2">IS taux normal<NumberField value={f.tax.normalRate} suffix="%" width="w-20" onChange={(n) => update((d) => { d.tax.normalRate = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Dividendes (% du résultat)<NumberField value={f.payoutRatio} suffix="%" width="w-20" onChange={(n) => update((d) => { d.payoutRatio = n; })} /></label>
           </div>
-          <p className="mt-3 text-xs text-slate-500">TVA au réel mensuel (payée M+1), charges sociales payées M+1. Acomptes d'IS aux 3e, 6e, 9e et 12e mois de l'exercice, calculés sur l'IS de l'exercice précédent (réel N-1 pour le premier exercice) ; solde ou remboursement après la clôture.</p>
+          <p className="mt-3 text-xs text-slate-500">TVA au réel mensuel (payée M+1), charges sociales payées M+1. Acomptes d'IS aux 3e, 6e, 9e et 12e mois de l'exercice, calculés sur l'IS de l'exercice précédent (réel N-1 pour le premier exercice) ; solde ou remboursement après la clôture. Contribution sociale sur l'IS : 3,3 % de l'IS au-delà de 763 000 €, payée avec l'IS (acomptes et solde).</p>
         </Section>
 
         <div id="h-ouverture" className="scroll-mt-20" />

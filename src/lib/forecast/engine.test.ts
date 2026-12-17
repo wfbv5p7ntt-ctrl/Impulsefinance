@@ -158,3 +158,39 @@ describe("scénarios", () => {
     expect(computeForecast(f).years[2].netResult).toBeCloseTo(all.central.years[2].netResult, 9);
   });
 });
+
+describe("contribution sociale sur l'IS (3,3 %)", () => {
+  const big = (revenue: number, margin: number, sme = true) => {
+    const f = emptyForecast();
+    f.startDate = "2027-01";
+    f.years = 2;
+    f.tax.smeOwnership = sme;
+    f.revenues.push(newRevenueLine(2, { year1Amount: revenue, growth: [0], vatRate: 0, clientDays: 0 }));
+    f.expenses.push({ id: "c", name: "Charges", category: "", mode: "pct_ca", annualAmount: 0, pctOfRevenue: 100 - margin, growth: 0, vatRate: 0 });
+    return computeForecast(f);
+  };
+
+  it("grande entreprise : IS au taux normal et contribution de 3,3 % au-delà de 763 000 €", () => {
+    const r = big(20_000_000, 25); // bénéfice 5 M€, CA > 10 M€ : pas de taux réduit
+    const is = 5_000_000 * 0.25;
+    const csb = (is - 763_000) * 0.033;
+    expect(r.years[0].socialContribution).toBeCloseTo(csb, 4);
+    expect(r.years[0].incomeTax).toBeCloseTo(is + csb, 4);
+    // Exercice 2 : acomptes = 25 % de (IS + contribution) de l'exercice 1
+    expect(r.months[14].cashOut.incomeTax).toBeCloseTo((is + csb) / 4, 4);
+    expect(r.checks.maxBalanceGap).toBeLessThan(1e-4);
+  });
+
+  it("PME (CA ≤ 7,63 M€, détention par des personnes physiques) : exonérée", () => {
+    const r = big(7_000_000, 60);
+    expect(r.years[0].socialContribution).toBe(0);
+    // Taux réduit appliqué sur les 42 500 premiers euros
+    expect(r.years[0].incomeTax).toBeCloseTo(42500 * 0.15 + (4_200_000 - 42500) * 0.25, 4);
+  });
+
+  it("même CA sans la condition de détention : contribution due et pas de taux réduit", () => {
+    const r = big(7_000_000, 60, false);
+    const is = 4_200_000 * 0.25;
+    expect(r.years[0].incomeTax).toBeCloseTo(is + (is - 763_000) * 0.033, 4);
+  });
+});

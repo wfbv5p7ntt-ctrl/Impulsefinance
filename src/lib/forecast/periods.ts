@@ -33,6 +33,7 @@ export interface PeriodCol {
   exceptionalResult: number;
   preTaxResult: number;
   incomeTax: number;
+  socialContribution: number;
   netResult: number;
   caf: number;
   cashIn: MonthRow["cashIn"];
@@ -48,7 +49,7 @@ export interface PeriodCol {
 
 const FLOW_KEYS = [
   "revenue", "consumption", "externalCharges", "taxes", "salaries", "socialCharges", "ebitda",
-  "depreciation", "operatingResult", "interest", "exceptionalResult", "preTaxResult", "incomeTax", "netResult", "netCashFlow",
+  "depreciation", "operatingResult", "interest", "exceptionalResult", "preTaxResult", "incomeTax", "socialContribution", "netResult", "netCashFlow",
 ] as const;
 
 function addObj<T extends Record<string, number>>(a: T, b: T): T {
@@ -113,6 +114,7 @@ export function historyCol(h: HistoryPL): PeriodCol {
     exceptionalResult: h.exceptionalResult,
     preTaxResult,
     incomeTax: h.incomeTax,
+    socialContribution: 0,
     netResult: preTaxResult - h.incomeTax,
     netCashFlow: 0,
     cashIn: zeroIn,

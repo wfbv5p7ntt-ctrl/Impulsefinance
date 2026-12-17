@@ -207,6 +207,8 @@ export interface ForecastInput {
     paymentDelayMonths: number;
     /** Quatre acomptes de 25 % de l'IS de l'exercice précédent (mois 3, 6, 9 et 12 de l'exercice) */
     installments: boolean;
+    /** Capital entièrement libéré et détenu à 75 % au moins par des personnes physiques (condition PME) */
+    smeOwnership: boolean;
   };
   /** % du résultat net distribué l'exercice suivant (mois 6 après clôture) */
   payoutRatio: number;
@@ -229,7 +231,10 @@ export interface MonthRow {
   interest: number;
   exceptionalResult: number;
   preTaxResult: number;
+  /** IS + contribution sociale (comptabilisés à la clôture) */
   incomeTax: number;
+  /** dont contribution sociale sur l'IS (3,3 %) */
+  socialContribution: number;
   netResult: number;
   headcount: number;
   // Trésorerie
@@ -300,6 +305,7 @@ export interface YearSummary {
   exceptionalResult: number;
   preTaxResult: number;
   incomeTax: number;
+  socialContribution: number;
   netResult: number;
   caf: number;
   headcount: number;

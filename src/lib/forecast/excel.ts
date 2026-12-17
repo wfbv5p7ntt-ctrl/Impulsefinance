@@ -44,6 +44,7 @@ export async function forecastWorkbook(name: string, input: ForecastInput, r: Fo
     ["Charges financières", (y: YearSummary) => -y.interest],
     ["Résultat courant avant impôt", (y: YearSummary) => y.preTaxResult, true],
     ["Impôt sur les sociétés", (y: YearSummary) => -y.incomeTax],
+    ["dont contribution sociale (3,3 %)", (y: YearSummary) => -y.socialContribution],
     ["Résultat net", (y: YearSummary) => y.netResult, true],
     ["CAF", (y: YearSummary) => y.caf],
   ]);

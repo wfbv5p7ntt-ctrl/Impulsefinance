@@ -116,11 +116,30 @@ export function computeRevenueLines(input: ForecastInput, n: number, startMonth:
   return lines.map((_, li) => resolve(li, 0));
 }
 
-function corporateTax(taxable: number, input: ForecastInput): number {
-  if (taxable <= 0) return 0;
+export const CSB_RATE = 3.3;
+export const CSB_ALLOWANCE = 763000;
+export const CSB_EXEMPT_REVENUE = 7630000;
+export const REDUCED_RATE_REVENUE = 10000000;
+
+/**
+ * IS de l'exercice et contribution sociale sur l'IS (CGI art. 219 et 235 ter ZC).
+ * - Taux réduit : CA HT < 10 M€ et capital libéré détenu à 75 % par des personnes physiques.
+ * - Contribution sociale : 3,3 % de l'IS après abattement de 763 000 € ; exonération si CA ≤ 7 630 000 €
+ *   et même condition de détention.
+ */
+export function corporateTax(taxable: number, revenue: number, input: ForecastInput): { is: number; csb: number } {
+  if (taxable <= 0) return { is: 0, csb: 0 };
   const { reducedRate, reducedCeiling, normalRate } = input.tax;
-  const low = Math.min(taxable, reducedCeiling);
-  return (low * reducedRate + Math.max(0, taxable - reducedCeiling) * normalRate) / 100;
+  const sme = input.tax.smeOwnership !== false;
+  const reduced = sme && revenue < REDUCED_RATE_REVENUE;
+  const low = reduced ? Math.min(taxable, reducedCeiling) : 0;
+  const is = (low * reducedRate + Math.max(0, taxable - low) * normalRate) / 100;
+  return { is, csb: csbOn(is, revenue, input) };
+}
+
+export function csbOn(is: number, revenue: number, input: ForecastInput): number {
+  const exempt = input.tax.smeOwnership !== false && revenue <= CSB_EXEMPT_REVENUE;
+  return exempt ? 0 : (Math.max(0, is - CSB_ALLOWANCE) * CSB_RATE) / 100;
 }
 
 function sum(a: number[]) {
@@ -162,7 +181,9 @@ export function computeForecast(input: ForecastInput): ForecastResult {
   let vatCredit = 0;
   let isDue = 0; // net : négatif = acomptes versés en excédent (créance)
   let isBase = input.history?.incomeTax ?? 0; // IS de référence pour les acomptes
+  let csbBase = input.history ? csbOn(input.history.incomeTax, input.history.revenue, input) : 0;
   let acomptesYear = 0;
+  let yearRevenue = 0;
   let fixedGross = o.fixedAssetsNet;
   let depCum = 0;
   let existingNetLeft = o.fixedAssetsNet;
@@ -296,26 +317,35 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     yearPreTax += preTaxResult;
 
     // Acomptes d'IS : 25 % de l'IS de l'exercice précédent, dispense si celui-ci est inférieur à 3 000 €
-    if (input.tax.installments !== false && m % 3 === 2 && isBase >= 3000) {
-      const a = isBase / 4;
+    // Acomptes de contribution sociale : mêmes échéances, 25 % de la contribution de référence
+    yearRevenue += revenue;
+    if (input.tax.installments !== false && m % 3 === 2) {
+      const a = (isBase >= 3000 ? isBase / 4 : 0) + csbBase / 4;
       isPay[m] += a;
       acomptesYear += a;
     }
 
     let incomeTax = 0;
+    let socialContribution = 0;
     if (m % 12 === 11) {
       const taxable = yearPreTax - lossCarry;
+      let isOnly = 0;
       if (taxable > 0) {
-        incomeTax = corporateTax(taxable, input);
+        const t = corporateTax(taxable, yearRevenue, input);
+        isOnly = t.is;
+        socialContribution = t.csb;
+        incomeTax = t.is + t.csb;
         lossCarry = 0;
       } else {
         lossCarry = -taxable;
       }
+      csbBase = socialContribution;
       // Solde (ou remboursement de l'excédent d'acomptes) après la clôture
       isPay[m + Math.min(12, Math.max(1, Math.round(input.tax.paymentDelayMonths)))] += incomeTax - acomptesYear;
       isDue += incomeTax;
-      isBase = incomeTax;
+      isBase = isOnly;
       acomptesYear = 0;
+      yearRevenue = 0;
     }
     const netResult = preTaxResult - incomeTax;
     yearResult += netResult;
@@ -432,6 +462,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       exceptionalResult,
       preTaxResult,
       incomeTax,
+      socialContribution,
       netResult,
       headcount,
       cashIn,
@@ -505,6 +536,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       exceptionalResult,
       preTaxResult: s((r) => r.preTaxResult),
       incomeTax: s((r) => r.incomeTax),
+      socialContribution: s((r) => r.socialContribution),
       netResult,
       caf,
       headcount: s((r) => r.headcount) / 12,

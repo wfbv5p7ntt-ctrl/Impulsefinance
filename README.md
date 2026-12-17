@@ -19,6 +19,9 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
   section dédiée dans le rapport et onglet dans l'export Excel.
 - **Acomptes d'IS** : quatre acomptes de 25 % de l'IS de l'exercice précédent (réel N-1 pour le premier exercice),
   dispense sous 3 000 €, solde ou remboursement après la clôture ; créance d'IS au bilan si les acomptes excèdent l'IS.
+- **Contribution sociale sur l'IS** (CGI art. 235 ter ZC) : 3,3 % de l'IS après abattement de 763 000 €, exonération
+  des PME (CA ≤ 7 630 000 € et capital détenu à 75 % par des personnes physiques), payée avec les acomptes et le solde.
+  Le taux réduit de 15 % est appliqué seulement si CA < 10 M€ et même condition de détention.
 - **Export Excel** des états.
 - **Multi-cabinets** : chaque cabinet est une organisation isolée par la sécurité de la base (RLS Postgres).
   Rôles : administrateur, collaborateur, lecture seule.
@@ -78,7 +81,7 @@ npm test                     # tests du moteur et du mapping Pennylane
 - Mois de 30 jours pour les délais de paiement ; créances et dettes d'ouverture réglées le premier mois.
 - Charges sociales et TVA payées M+1 ; salaires bruts décaissés le mois même.
 - IS calculé à la clôture ; acomptes aux 3e, 6e, 9e et 12e mois de l'exercice ; solde 5 mois après une clôture au
-  31/12 (paramétrable). Les majorations éventuelles (contribution sociale de 3,3 %) ne sont pas modélisées.
+  31/12 (paramétrable). La contribution exceptionnelle des entreprises de plus de 1 Md€ de CA n'est pas modélisée.
 - Dividendes prélevés sur le résultat positif, versés 6 mois après la clôture.
 
 ## Feuille de route

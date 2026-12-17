@@ -7,6 +7,8 @@ export interface StatementRow<T = any> {
   kind?: "total" | "section" | "pct" | "sub" | "num";
   /** Affichage en négatif (charges) */
   neg?: boolean;
+  /** Ligne masquée lorsqu'elle est nulle sur toutes les colonnes */
+  hideIfZero?: boolean;
 }
 
 const sec = (label: string): StatementRow => ({ label, get: () => 0, kind: "section" });
@@ -26,6 +28,7 @@ export const PNL: StatementRow<PeriodCol>[] = [
   { label: "Résultat financier", get: (c) => c.financialResult },
   { label: "Résultat exceptionnel", get: (c) => c.exceptionalResult },
   { label: "Impôt sur les sociétés", get: (c) => c.incomeTax, neg: true },
+  { label: "dont contribution sociale sur l'IS (3,3 %)", get: (c) => c.socialContribution, neg: true, kind: "sub", hideIfZero: true },
   { label: "Résultat net", get: (c) => c.netResult, kind: "total" },
   sec("Indicateurs"),
   { label: "Marge brute (% du CA)", get: (c) => c.grossMarginRate, kind: "pct" },
@@ -51,6 +54,7 @@ export const SIG: StatementRow<PeriodCol>[] = [
   { label: "Résultat courant avant impôts", get: (c) => c.operatingResult + c.financialResult, kind: "total" },
   { label: "Résultat exceptionnel", get: (c) => c.exceptionalResult },
   { label: "Impôt sur les bénéfices", get: (c) => c.incomeTax, neg: true },
+  { label: "dont contribution sociale sur l'IS (3,3 %)", get: (c) => c.socialContribution, neg: true, kind: "sub", hideIfZero: true },
   { label: "Résultat de l'exercice", get: (c) => c.netResult, kind: "total" },
 ];
 
