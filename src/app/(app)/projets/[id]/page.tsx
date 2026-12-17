@@ -6,6 +6,8 @@ import { deleteProject } from "@/app/actions";
 import { normalizeForecast } from "@/lib/forecast/defaults";
 import { normalizeValuation } from "@/lib/valuation/defaults";
 import { ValuationEditor } from "@/components/valuation/ValuationEditor";
+import { ReportingEditor } from "@/components/reporting/ReportingEditor";
+import { normalizeReporting } from "@/lib/reporting/defaults";
 
 export default async function ProjectPage({ params }: { params: { id: string } }) {
   const ctx = await getOrgContext();
@@ -27,7 +29,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     </form>
   );
 
-  if (p.type === "valorisation") {
+  if (p.type === "valorisation" || p.type === "reporting") {
     const { data: fps } = await supabase
       .from("projects")
       .select("id, name, data")
@@ -35,6 +37,20 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       .eq("type", "previsionnel")
       .order("updated_at", { ascending: false });
     const forecasts = (fps ?? []).map((f) => ({ id: f.id as string, name: f.name as string, data: normalizeForecast(f.data, dossier.name) }));
+    if (p.type === "reporting") {
+      return (
+        <div className="space-y-6">
+          <ReportingEditor
+            project={{ id: p.id, name: p.name, data: normalizeReporting(p.data, dossier.name) }}
+            dossier={{ id: dossier.id, name: dossier.name }}
+            readOnly={!canEdit(role)}
+            forecasts={forecasts}
+            pennylane={!!dossier.pennylane_enabled}
+          />
+          {deleteForm}
+        </div>
+      );
+    }
     return (
       <div className="space-y-6">
         <ValuationEditor

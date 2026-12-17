@@ -9,6 +9,9 @@ import { normalizeBranding } from "@/lib/branding";
 import { Report } from "@/components/report/Report";
 import { ValuationReport } from "@/components/report/ValuationReport";
 import { PrintBar } from "@/components/report/PrintBar";
+import { ReportingReport } from "@/components/report/ReportingReport";
+import { normalizeReporting } from "@/lib/reporting/defaults";
+import { budgetFromForecast, buildView } from "@/lib/reporting/engine";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +22,26 @@ export default async function RapportPage({ params }: { params: { id: string } }
     .select("id, name, type, data, dossier_id, organizations(name, branding), dossiers(name)")
     .eq("id", params.id)
     .maybeSingle();
-  if (!p || (p.type !== "previsionnel" && p.type !== "valorisation")) notFound();
+  if (!p) notFound();
   const org = p.organizations as any;
   const dossierName = (p.dossiers as any)?.name ?? "";
   const branding = normalizeBranding(org?.branding, org?.name ?? "");
 
   let body: React.ReactNode;
   let company: string;
-  if (p.type === "valorisation") {
+  if (p.type === "reporting") {
+    const rp = normalizeReporting(p.data, dossierName);
+    let budget = null;
+    if (rp.budgetProjectId) {
+      const { data: fp } = await supabase.from("projects").select("data").eq("id", rp.budgetProjectId).maybeSingle();
+      if (fp) {
+        const fi = normalizeForecast(fp.data, dossierName);
+        budget = budgetFromForecast(fi, computeForecast(applyScenario(fi, fi.scenarios.active)));
+      }
+    }
+    company = rp.companyName || dossierName;
+    body = <ReportingReport r={rp} v={buildView(rp, budget)} branding={branding} report={rp.report!} />;
+  } else if (p.type === "valorisation") {
     const v = normalizeValuation(p.data, dossierName);
     let forecast = null;
     if (v.methods.dcf.source === "previsionnel" && v.methods.dcf.forecastProjectId) {

@@ -1,6 +1,6 @@
 # Impulse Finance — Outils financiers
 
-Application web interne du cabinet : **prévisionnel** et **valorisation** (disponibles), **reporting** (à venir).
+Application web interne du cabinet : **prévisionnel**, **valorisation** et **reporting**.
 Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces étanches, pour les cabinets confrères.
 
 ## Fonctionnalités (v0.1)
@@ -39,6 +39,17 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
   retraitements et normatif, une page par méthode, conclusion — même charte que le prévisionnel.
 - **Multi-cabinets** : chaque cabinet est une organisation isolée par la sécurité de la base (RLS Postgres).
   Rôles : administrateur, collaborateur, lecture seule.
+
+### Reporting
+- **Réel mensuel** importé de Pennylane (mois par mois) ou d'un **FEC** de n'importe quel logiciel (lu dans le
+  navigateur ; seuls les totaux mensuels par compte sont enregistrés).
+- **Mapping** automatique sur le plan comptable général, reclassements par racine de comptes.
+- **Budget** relié à un prévisionnel du dossier (scénario sélectionné).
+- **Compte de résultat** : réel (mois, trimestre, exercice), réel/budget du mois et cumulé, comparatif N-1,
+  atterrissage (réel à date + budget restant), SIG.
+- **Bilan** mensuel, **trésorerie** et BFR, **indicateurs** (marges, délais clients/fournisseurs/stocks, BFR en jours,
+  endettement, liquidité), **top 10 clients et fournisseurs** (comptes auxiliaires).
+- **Synthèse** visuelle, commentaire du mois et **rapport mensuel PDF**.
 
 ## Architecture
 
@@ -99,5 +110,4 @@ npm test                     # tests du moteur et du mapping Pennylane
 - Dividendes prélevés sur le résultat positif, versés 6 mois après la clôture.
 
 ## Feuille de route
-1. Reporting : balances mensuelles Pennylane, comparaison réel / budget, tableaux de bord.
 3. Export PDF du dossier prévisionnel aux couleurs du cabinet, scénarios (pessimiste / central / optimiste), acomptes d'IS.

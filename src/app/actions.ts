@@ -7,6 +7,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOrgContext, ORG_COOKIE, canEdit, type Role } from "@/lib/org";
 import { emptyForecast } from "@/lib/forecast/defaults";
 import { emptyValuation } from "@/lib/valuation/defaults";
+import { emptyReporting } from "@/lib/reporting/defaults";
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -70,7 +71,7 @@ export async function createProject(formData: FormData) {
   const data =
     type === "previsionnel" ? emptyForecast(dossier?.name ?? "")
     : type === "valorisation" ? emptyValuation(dossier?.name ?? "")
-    : {};
+    : emptyReporting(dossier?.name ?? "");
   const { data: created, error } = await supabase
     .from("projects")
     .insert({ org_id: ctx.orgId, dossier_id: dossierId, type, name, data, created_by: ctx.userId })
