@@ -128,6 +128,28 @@ export interface ReportSettings {
   unit: "eur" | "keur";
 }
 
+export type ScenarioKey = "central" | "pessimiste" | "optimiste";
+
+/** Écarts appliqués aux hypothèses centrales */
+export interface ScenarioAdjust {
+  /** Variation du chiffre d'affaires (%) */
+  revenuePct: number;
+  /** Variation du taux de coût variable (points) */
+  variableCostPts: number;
+  /** Variation des charges externes fixes (%) */
+  expensesPct: number;
+  /** Variation de la masse salariale (%) */
+  staffPct: number;
+  /** Allongement du délai d'encaissement clients (jours) */
+  clientDaysDelta: number;
+}
+
+export interface Scenarios {
+  active: ScenarioKey;
+  pessimiste: ScenarioAdjust;
+  optimiste: ScenarioAdjust;
+}
+
 export interface Funding {
   id: string;
   name: string;
@@ -168,6 +190,7 @@ export interface ForecastInput {
   exceptionals: ExceptionalLine[];
   opening: OpeningBalance;
   history: HistoryPL | null;
+  scenarios: Scenarios;
   report?: ReportSettings;
   wc: {
     clientDays: number;
@@ -182,6 +205,8 @@ export interface ForecastInput {
     normalRate: number;
     /** Délai de paiement de l'IS après la clôture, en mois */
     paymentDelayMonths: number;
+    /** Quatre acomptes de 25 % de l'IS de l'exercice précédent (mois 3, 6, 9 et 12 de l'exercice) */
+    installments: boolean;
   };
   /** % du résultat net distribué l'exercice suivant (mois 6 après clôture) */
   payoutRatio: number;
@@ -249,6 +274,8 @@ export interface BalanceSheet {
   socialDebts: number;
   vatDue: number;
   incomeTaxDue: number;
+  /** Acomptes d'IS versés au-delà de l'IS dû (créance sur l'État) */
+  incomeTaxReceivable: number;
   otherDebts: number;
   totalLiabilities: number;
 }

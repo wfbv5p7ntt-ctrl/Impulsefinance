@@ -99,3 +99,62 @@ describe("prévisionnel", () => {
     expect(computeForecast(f).years[0].revenue).toBeCloseTo(1000, 6);
   });
 });
+
+describe("acomptes d'IS", () => {
+  const base = () => {
+    const f = emptyForecast();
+    f.startDate = "2027-01";
+    f.years = 3;
+    f.revenues.push(newRevenueLine(3, { year1Amount: 200000, growth: [0, -50], vatRate: 0, clientDays: 0 }));
+    return f;
+  };
+  const isTax = (x: number) => Math.min(x, 42500) * 0.15 + Math.max(0, x - 42500) * 0.25;
+
+  it("verse 4 acomptes de 25 % de l'IS N-1 puis le solde", () => {
+    const f = base();
+    const r = computeForecast(f);
+    const is1 = isTax(200000);
+    expect(r.years[0].incomeTax).toBeCloseTo(is1, 6);
+    // Exercice 1 : pas d'IS de référence → aucun acompte ; solde le 15 mai N+1 (clôture au 31/12 + 5 mois)
+    expect(r.months.slice(0, 12).reduce((a, m) => a + m.cashOut.incomeTax, 0)).toBe(0);
+    expect(r.months[16].cashOut.incomeTax).toBeCloseTo(is1, 6);
+    // Exercice 2 : acomptes en mars, juin, septembre, décembre
+    for (const m of [14, 17, 20, 23]) expect(r.months[m].cashOut.incomeTax).toBeCloseTo(is1 / 4, 6);
+    // Exercice 3 : CA divisé par 2 → acomptes > IS : remboursement de l'excédent après clôture
+    const is3 = isTax(100000);
+    // Exercice 2 : IS identique à N-1, acomptes = IS → solde nul en mai N+2
+    expect(r.months[28].cashOut.incomeTax).toBeCloseTo(0, 6);
+    expect(r.years[2].balance.incomeTaxReceivable).toBeCloseTo(isTax(200000) - is3, 6);
+    expect(r.checks.maxBalanceGap).toBeLessThan(1e-6);
+  });
+
+  it("utilise l'IS réel N-1 pour le premier exercice et respecte le seuil de 3 000 €", () => {
+    const f = base();
+    f.history = { label: "Réel", revenue: 0, consumption: 0, externalCharges: 0, taxes: 0, salaries: 0, socialCharges: 0, depreciation: 0, financialResult: 0, exceptionalResult: 0, incomeTax: 20000 };
+    let r = computeForecast(f);
+    expect(r.months[2].cashOut.incomeTax).toBeCloseTo(5000, 6);
+    f.history.incomeTax = 2500;
+    r = computeForecast(f);
+    expect(r.months[2].cashOut.incomeTax).toBe(0);
+    f.tax.installments = false;
+    f.history.incomeTax = 20000;
+    r = computeForecast(f);
+    expect(r.months[2].cashOut.incomeTax).toBe(0);
+    expect(r.checks.maxBalanceGap).toBeLessThan(1e-6);
+  });
+});
+
+describe("scénarios", () => {
+  it("applique les écarts et reste équilibré", async () => {
+    const { computeAllScenarios } = await import("./scenarios");
+    const f = demoForecast();
+    const all = computeAllScenarios(f);
+    expect(all.pessimiste.years[0].revenue).toBeLessThan(all.central.years[0].revenue);
+    expect(all.optimiste.years[0].revenue).toBeGreaterThan(all.central.years[0].revenue);
+    // CA pessimiste = central × 0,85 (la ligne en % suit sa référence)
+    expect(all.pessimiste.years[1].revenue).toBeCloseTo(all.central.years[1].revenue * 0.85, 4);
+    for (const r of Object.values(all)) expect(r.checks.maxBalanceGap).toBeLessThan(1e-6);
+    // Le scénario central ne modifie pas les hypothèses
+    expect(computeForecast(f).years[2].netResult).toBeCloseTo(all.central.years[2].netResult, 9);
+  });
+});

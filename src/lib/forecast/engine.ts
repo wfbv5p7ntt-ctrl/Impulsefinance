@@ -160,7 +160,9 @@ export function computeForecast(input: ForecastInput): ForecastResult {
   let socialDebts = o.taxSocialDebts;
   let vatDue = 0;
   let vatCredit = 0;
-  let isDue = 0;
+  let isDue = 0; // net : négatif = acomptes versés en excédent (créance)
+  let isBase = input.history?.incomeTax ?? 0; // IS de référence pour les acomptes
+  let acomptesYear = 0;
   let fixedGross = o.fixedAssetsNet;
   let depCum = 0;
   let existingNetLeft = o.fixedAssetsNet;
@@ -293,6 +295,13 @@ export function computeForecast(input: ForecastInput): ForecastResult {
     const preTaxResult = operatingResult - interest + exceptionalResult;
     yearPreTax += preTaxResult;
 
+    // Acomptes d'IS : 25 % de l'IS de l'exercice précédent, dispense si celui-ci est inférieur à 3 000 €
+    if (input.tax.installments !== false && m % 3 === 2 && isBase >= 3000) {
+      const a = isBase / 4;
+      isPay[m] += a;
+      acomptesYear += a;
+    }
+
     let incomeTax = 0;
     if (m % 12 === 11) {
       const taxable = yearPreTax - lossCarry;
@@ -302,8 +311,11 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       } else {
         lossCarry = -taxable;
       }
-      isPay[m + Math.min(12, Math.max(1, Math.round(input.tax.paymentDelayMonths)))] += incomeTax;
+      // Solde (ou remboursement de l'excédent d'acomptes) après la clôture
+      isPay[m + Math.min(12, Math.max(1, Math.round(input.tax.paymentDelayMonths)))] += incomeTax - acomptesYear;
       isDue += incomeTax;
+      isBase = incomeTax;
+      acomptesYear = 0;
     }
     const netResult = preTaxResult - incomeTax;
     yearResult += netResult;
@@ -372,9 +384,11 @@ export function computeForecast(input: ForecastInput): ForecastResult {
 
     const fixedNet = fixedGross - depCum;
     const equity = openingEquity + cumCapital + equityMoves;
-    const totalAssets = fixedNet + inventory + receivables + vatCredit + o.otherAssets + cash;
+    const incomeTaxDue = Math.max(0, isDue);
+    const incomeTaxReceivable = Math.max(0, -isDue);
+    const totalAssets = fixedNet + inventory + receivables + vatCredit + incomeTaxReceivable + o.otherAssets + cash;
     const totalLiabilities =
-      equity + loansOutstanding + currentAccounts + payables + socialDebts + vatDue + isDue + o.otherDebts;
+      equity + loansOutstanding + currentAccounts + payables + socialDebts + vatDue + incomeTaxDue + o.otherDebts;
 
     const balance: BalanceSheet = {
       fixedAssetsGross: fixedGross,
@@ -394,7 +408,8 @@ export function computeForecast(input: ForecastInput): ForecastResult {
       payables,
       socialDebts,
       vatDue,
-      incomeTaxDue: isDue,
+      incomeTaxDue,
+      incomeTaxReceivable,
       otherDebts: o.otherDebts,
       totalLiabilities,
     };
@@ -434,7 +449,7 @@ export function computeForecast(input: ForecastInput): ForecastResult {
 
   // --- Synthèses annuelles
   const wcn = (b: BalanceSheet) =>
-    b.inventory + b.receivables + b.vatCredit - b.payables - b.socialDebts - b.vatDue - b.incomeTaxDue;
+    b.inventory + b.receivables + b.vatCredit + b.incomeTaxReceivable - b.payables - b.socialDebts - b.vatDue - b.incomeTaxDue;
   let prevWcn = o.inventory + o.receivables - o.payables - o.taxSocialDebts;
 
   const yearsOut: YearSummary[] = [];

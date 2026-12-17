@@ -1,6 +1,6 @@
 "use client";
 
-import type { ForecastInput, RevenueLine, RevenueMode } from "@/lib/forecast/types";
+import type { ForecastInput, RevenueLine, RevenueMode, ScenarioAdjust } from "@/lib/forecast/types";
 import { newRevenueLine, uid } from "@/lib/forecast/defaults";
 import { yearLabel } from "@/lib/forecast/engine";
 import { fmtEur } from "@/lib/format";
@@ -33,6 +33,7 @@ export const STEPS = [
   ["h-exceptionnel", "Exceptionnel"],
   ["h-bfr", "BFR, IS et dividendes"],
   ["h-ouverture", "Bilan d'ouverture et réel N-1"],
+  ["h-scenarios", "Scénarios"],
 ] as const;
 
 function resizeYears(d: ForecastInput, years: number) {
@@ -404,13 +405,14 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
             <label className="flex items-center justify-between gap-2">Délai clients (jours)<NumberField value={f.wc.clientDays} width="w-20" onChange={(n) => update((d) => { d.wc.clientDays = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Délai fournisseurs (jours)<NumberField value={f.wc.supplierDays} width="w-20" onChange={(n) => update((d) => { d.wc.supplierDays = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Stock (jours d'achats)<NumberField value={f.wc.stockDays} width="w-20" onChange={(n) => update((d) => { d.wc.stockDays = n; })} /></label>
-            <label className="flex items-center justify-between gap-2">Paiement IS (mois après clôture)<NumberField value={f.tax.paymentDelayMonths} width="w-20" onChange={(n) => update((d) => { d.tax.paymentDelayMonths = n; })} /></label>
+            <label className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={f.tax.installments !== false} onChange={(e) => update((d) => { d.tax.installments = e.target.checked; })} />Acomptes d'IS trimestriels (25 % de l'IS N-1, dispense sous 3 000 €)</label>
+            <label className="flex items-center justify-between gap-2">Solde d'IS (mois après clôture ; 5 si clôture au 31/12)<NumberField value={f.tax.paymentDelayMonths} width="w-20" onChange={(n) => update((d) => { d.tax.paymentDelayMonths = n; })} /></label>
             <label className="flex items-center justify-between gap-2">IS taux réduit<NumberField value={f.tax.reducedRate} suffix="%" width="w-20" onChange={(n) => update((d) => { d.tax.reducedRate = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Plafond taux réduit<NumberField value={f.tax.reducedCeiling} suffix="€" width="w-28" onChange={(n) => update((d) => { d.tax.reducedCeiling = n; })} /></label>
             <label className="flex items-center justify-between gap-2">IS taux normal<NumberField value={f.tax.normalRate} suffix="%" width="w-20" onChange={(n) => update((d) => { d.tax.normalRate = n; })} /></label>
             <label className="flex items-center justify-between gap-2">Dividendes (% du résultat)<NumberField value={f.payoutRatio} suffix="%" width="w-20" onChange={(n) => update((d) => { d.payoutRatio = n; })} /></label>
           </div>
-          <p className="mt-3 text-xs text-slate-500">TVA au réel mensuel (payée M+1), charges sociales payées M+1, IS payé en une fois après la clôture.</p>
+          <p className="mt-3 text-xs text-slate-500">TVA au réel mensuel (payée M+1), charges sociales payées M+1. Acomptes d'IS aux 3e, 6e, 9e et 12e mois de l'exercice, calculés sur l'IS de l'exercice précédent (réel N-1 pour le premier exercice) ; solde ou remboursement après la clôture.</p>
         </Section>
 
         <div id="h-ouverture" className="scroll-mt-20" />
@@ -456,6 +458,29 @@ export function Hypotheses({ f, update, readOnly, projectId, pennylane }: { f: F
             ))}
           </div>
         )}
+      </Section>
+
+      <div id="h-scenarios" className="scroll-mt-20" />
+      <Section title="Scénarios" hint="Écarts appliqués aux hypothèses ci-dessus (scénario central) ; le scénario affiché se choisit en haut de page">
+        <table className="w-full max-w-2xl">
+          <thead><tr><Th>Écart</Th><Th className="text-right text-red-600">Pessimiste</Th><Th className="text-right text-emerald-700">Optimiste</Th></tr></thead>
+          <tbody>
+            {([
+              ["revenuePct", "Chiffre d'affaires", "%"],
+              ["variableCostPts", "Taux de coût variable (points)", "pt"],
+              ["expensesPct", "Charges externes fixes", "%"],
+              ["staffPct", "Masse salariale", "%"],
+              ["clientDaysDelta", "Délai d'encaissement clients", "j"],
+            ] as [keyof ScenarioAdjust, string, string][]).map(([k, l, u]) => (
+              <tr key={k}>
+                <td className="py-1 pr-3 text-sm text-slate-700">{l}</td>
+                <td className="py-1 pr-3"><NumberField value={f.scenarios.pessimiste[k]} suffix={u} width="ml-auto w-28" onChange={(n) => update((d) => { d.scenarios.pessimiste[k] = n; })} /></td>
+                <td className="py-1"><NumberField value={f.scenarios.optimiste[k]} suffix={u} width="ml-auto w-28" onChange={(n) => update((d) => { d.scenarios.optimiste[k] = n; })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-xs text-slate-500">Les écarts de CA s'appliquent à toutes les lignes et à tous les exercices (volumes pour les lignes volume × prix) ; les lignes en % d'une autre ligne suivent leur référence.</p>
       </Section>
     </fieldset>
     </div>

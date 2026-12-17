@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
-import type { ForecastInput, ForecastResult, YearSummary, MonthRow } from "./types";
+import type { ForecastInput, ForecastResult, YearSummary, MonthRow, ScenarioKey } from "./types";
+import { SCENARIO_LABELS, SCENARIO_ROWS } from "./scenarios";
 
 type Line = [string, (x: any) => number, boolean?];
 
@@ -22,7 +23,7 @@ function sheet(wb: ExcelJS.Workbook, title: string, cols: string[], data: any[],
   return ws;
 }
 
-export async function forecastWorkbook(name: string, input: ForecastInput, r: ForecastResult) {
+export async function forecastWorkbook(name: string, input: ForecastInput, r: ForecastResult, all?: Record<ScenarioKey, ForecastResult>) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Impulse Finance";
   const ys = r.years;
@@ -71,7 +72,7 @@ export async function forecastWorkbook(name: string, input: ForecastInput, r: Fo
     ["Immobilisations nettes", (y: YearSummary) => y.balance.fixedAssetsNet],
     ["Stocks", (y: YearSummary) => y.balance.inventory],
     ["Créances clients", (y: YearSummary) => y.balance.receivables],
-    ["Crédit de TVA et autres créances", (y: YearSummary) => y.balance.vatCredit + y.balance.otherAssets],
+    ["Crédit de TVA et autres créances", (y: YearSummary) => y.balance.vatCredit + y.balance.incomeTaxReceivable + y.balance.otherAssets],
     ["Trésorerie", (y: YearSummary) => y.balance.cash],
     ["Total actif", (y: YearSummary) => y.balance.totalAssets, true],
     ["Capitaux propres", (y: YearSummary) => y.balance.equity],
@@ -97,11 +98,19 @@ export async function forecastWorkbook(name: string, input: ForecastInput, r: Fo
     ["Variation de trésorerie", (y: YearSummary) => y.financingPlan.cashChange, true],
   ]);
 
+  if (all) {
+    const keys: ScenarioKey[] = ["pessimiste", "central", "optimiste"];
+    const cols = ys.flatMap((y) => keys.map((k) => `${y.label.replace("Exercice ", "")} ${SCENARIO_LABELS[k]}`));
+    const data = ys.flatMap((y) => keys.map((k) => ({ r: all[k], y: y.index })));
+    sheet(wb, "Scénarios", cols, data, SCENARIO_ROWS.filter((row) => row.kind !== "pct").map((row) => [row.label, (d: { r: ForecastResult; y: number }) => row.get(d.r, d.y) as number]));
+  }
+
   const info = wb.addWorksheet("Informations");
   info.addRow(["Projet", name]);
   info.addRow(["Société", input.companyName]);
   info.addRow(["Premier mois", input.startDate]);
   info.addRow(["Durée (ans)", input.years]);
+  info.addRow(["Scénario", SCENARIO_LABELS[input.scenarios.active]]);
   info.addRow(["Établi avec", "Outils Impulse Finance"]);
   info.getColumn(1).width = 20;
   info.getColumn(2).width = 40;

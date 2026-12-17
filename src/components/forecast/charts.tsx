@@ -168,7 +168,7 @@ export function ebitdaBridge(a: YearSummary, b: YearSummary) {
 export function WcnChart({ months }: { months: MonthRow[] }) {
   const W = 900, H = 220, L = 64, R = 12, T = 20, B = 28;
   const series = [
-    { name: "BFR", color: BRAND, w: 2.4, get: (m: MonthRow) => m.balance.inventory + m.balance.receivables + m.balance.vatCredit - m.balance.payables - m.balance.socialDebts - m.balance.vatDue - m.balance.incomeTaxDue },
+    { name: "BFR", color: BRAND, w: 2.4, get: (m: MonthRow) => m.balance.inventory + m.balance.receivables + m.balance.vatCredit + m.balance.incomeTaxReceivable - m.balance.payables - m.balance.socialDebts - m.balance.vatDue - m.balance.incomeTaxDue },
     { name: "Créances clients", color: POS, w: 1.4, get: (m: MonthRow) => m.balance.receivables },
     { name: "Stocks", color: "#7c3aed", w: 1.4, get: (m: MonthRow) => m.balance.inventory },
     { name: "Dettes d'exploitation", color: NEG, w: 1.4, get: (m: MonthRow) => -(m.balance.payables + m.balance.socialDebts + m.balance.vatDue + m.balance.incomeTaxDue) },

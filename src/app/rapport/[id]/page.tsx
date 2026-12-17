@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeForecast } from "@/lib/forecast/defaults";
-import { computeForecast } from "@/lib/forecast/engine";
+import { applyScenario, computeAllScenarios } from "@/lib/forecast/scenarios";
 import { normalizeBranding } from "@/lib/branding";
 import { Report } from "@/components/report/Report";
 import { PrintBar } from "@/components/report/PrintBar";
@@ -17,8 +17,10 @@ export default async function RapportPage({ params }: { params: { id: string } }
     .maybeSingle();
   if (!p || p.type !== "previsionnel") notFound();
   const org = p.organizations as any;
-  const input = normalizeForecast(p.data, (p.dossiers as any)?.name ?? "");
-  const result = computeForecast(input);
+  const central = normalizeForecast(p.data, (p.dossiers as any)?.name ?? "");
+  const all = computeAllScenarios(central);
+  const input = applyScenario(central, central.scenarios.active);
+  const result = all[central.scenarios.active];
   const branding = normalizeBranding(org?.branding, org?.name ?? "");
   const file = `${input.companyName || "Previsionnel"} - ${p.name}`.replace(/[^\p{L}\p{N} _.-]/gu, "");
 
@@ -26,7 +28,7 @@ export default async function RapportPage({ params }: { params: { id: string } }
     <div className="min-h-screen bg-slate-200">
       <PrintBar backHref={`/projets/${p.id}`} fileName={file} />
       <div className="py-8">
-        <Report input={input} result={result} branding={branding} report={input.report!} />
+        <Report input={input} result={result} branding={branding} report={input.report!} all={all} />
       </div>
     </div>
   );

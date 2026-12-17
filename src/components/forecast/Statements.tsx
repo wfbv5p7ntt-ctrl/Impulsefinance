@@ -1,14 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ForecastInput, ForecastResult } from "@/lib/forecast/types";
+import type { ForecastInput, ForecastResult, ScenarioKey } from "@/lib/forecast/types";
+import { ScenarioAssumptions, ScenarioCashChart, ScenarioTable } from "./ScenarioViews";
 import { PERIODICITIES, periodColumns, type Periodicity } from "@/lib/forecast/periods";
 import { BALANCE, CASH, FINANCING, PNL, SIG } from "@/lib/forecast/statements";
 import { fmtEur, fmtPct } from "@/lib/format";
 import { FinTable, type Unit } from "./FinTable";
 import { AllCharts, CashChart, ChartCard } from "./charts";
 
-const TABS = ["Synthèse", "Compte de résultat", "SIG", "Trésorerie", "Bilan", "Plan de financement", "Visuels"] as const;
+const TABS = ["Synthèse", "Compte de résultat", "SIG", "Trésorerie", "Bilan", "Plan de financement", "Visuels", "Scénarios"] as const;
 
 function Kpi({ label, value, sub, alert }: { label: string; value: string; sub?: string; alert?: boolean }) {
   return (
@@ -20,7 +21,7 @@ function Kpi({ label, value, sub, alert }: { label: string; value: string; sub?:
   );
 }
 
-export function Statements({ input, result }: { input: ForecastInput; result: ForecastResult }) {
+export function Statements({ input, result, all }: { input: ForecastInput; result: ForecastResult; all?: Record<ScenarioKey, ForecastResult> | null }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Synthèse");
   const [period, setPeriod] = useState<Periodicity>("annee");
   const [unit, setUnit] = useState<Unit>("keur");
@@ -48,7 +49,7 @@ export function Statements({ input, result }: { input: ForecastInput; result: Fo
         )}
       </div>
 
-      {(periodic || tab === "Plan de financement") && (
+      {(periodic || tab === "Plan de financement" || tab === "Scénarios") && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {periodic && (
             <select className="input w-auto" value={period} onChange={(e) => setPeriod(e.target.value as Periodicity)}>
@@ -60,7 +61,7 @@ export function Statements({ input, result }: { input: ForecastInput; result: Fo
               <button key={u} className={`btn py-1 ${unit === u ? "bg-slate-100 text-slate-900" : "text-slate-500"}`} onClick={() => setUnit(u)}>{u === "eur" ? "€" : "k€"}</button>
             ))}
           </div>
-          {(period === "annee" || tab === "Plan de financement") && (
+          {tab !== "Scénarios" && (period === "annee" || tab === "Plan de financement") && (
             <label className="flex items-center gap-1.5 text-slate-600"><input type="checkbox" checked={variations} onChange={(e) => setVariations(e.target.checked)} />Variations</label>
           )}
           {input.history && period === "annee" && (tab === "Compte de résultat" || tab === "SIG") && (
@@ -95,6 +96,13 @@ export function Statements({ input, result }: { input: ForecastInput; result: Fo
       {tab === "Bilan" && <div className="card p-2"><FinTable unit={unit} variations={varOn} columns={cols.filter((c) => c.kind === "prev").map((c) => c.label)} data={cols.filter((c) => c.kind === "prev")} rows={BALANCE} /></div>}
       {tab === "Plan de financement" && <div className="card p-2"><FinTable unit={unit} variations={variations} columns={ys.map((y) => y.label.replace("Exercice ", ""))} data={ys} rows={FINANCING} /></div>}
       {tab === "Visuels" && <AllCharts result={result} />}
+      {tab === "Scénarios" && all && (
+        <div className="space-y-4">
+          <div className="card p-2"><ScenarioTable all={all} unit={unit} /></div>
+          <ChartCard title="Trésorerie mensuelle selon le scénario"><ScenarioCashChart all={all} /></ChartCard>
+          <div className="card max-w-2xl p-4"><ScenarioAssumptions input={input} /></div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { ForecastInput, ReportSettings, RevenueLine } from "./types";
+import type { ForecastInput, ReportSettings, RevenueLine, Scenarios } from "./types";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -45,6 +45,7 @@ export const REPORT_SECTIONS: { key: string; label: string; group: string }[] = 
   { key: "presentation", label: "Présentation de la société", group: "Introduction" },
   { key: "synthese", label: "Résumé exécutif", group: "Introduction" },
   { key: "visuels", label: "Visuels", group: "Introduction" },
+  { key: "scenarios", label: "Scénarios et sensibilité", group: "Introduction" },
   { key: "cr", label: "Compte de résultat", group: "États financiers" },
   { key: "sig", label: "Soldes intermédiaires de gestion", group: "États financiers" },
   { key: "tresorerie", label: "Plan de trésorerie (annuel)", group: "États financiers" },
@@ -80,6 +81,14 @@ export function defaultReport(): ReportSettings {
 }
 
 /** Complète des données enregistrées avec une version antérieure du modèle. */
+export function defaultScenarios(): Scenarios {
+  return {
+    active: "central",
+    pessimiste: { revenuePct: -15, variableCostPts: 2, expensesPct: 5, staffPct: 0, clientDaysDelta: 15 },
+    optimiste: { revenuePct: 10, variableCostPts: -1, expensesPct: 0, staffPct: 0, clientDaysDelta: 0 },
+  };
+}
+
 export function normalizeForecast(raw: unknown, companyName = ""): ForecastInput {
   const base = emptyForecast(companyName);
   const s = (raw ?? {}) as Partial<ForecastInput>;
@@ -92,6 +101,12 @@ export function normalizeForecast(raw: unknown, companyName = ""): ForecastInput
     revenues: (s.revenues ?? []).map((r) => newRevenueLine(years, { ...r, id: r.id })),
     exceptionals: s.exceptionals ?? [],
     history: s.history ?? null,
+    scenarios: {
+      ...defaultScenarios(),
+      ...(s.scenarios ?? {}),
+      pessimiste: { ...defaultScenarios().pessimiste, ...(s.scenarios?.pessimiste ?? {}) },
+      optimiste: { ...defaultScenarios().optimiste, ...(s.scenarios?.optimiste ?? {}) },
+    },
     opening: { ...base.opening, ...(s.opening ?? {}) },
     wc: { ...base.wc, ...(s.wc ?? {}) },
     tax: { ...base.tax, ...(s.tax ?? {}) },
@@ -114,6 +129,7 @@ export function emptyForecast(companyName = ""): ForecastInput {
     fundings: [],
     exceptionals: [],
     history: null,
+    scenarios: defaultScenarios(),
     report: defaultReport(),
     opening: {
       fixedAssetsNet: 0,
@@ -127,7 +143,7 @@ export function emptyForecast(companyName = ""): ForecastInput {
       otherDebts: 0,
     },
     wc: { clientDays: 30, supplierDays: 30, stockDays: 0 },
-    tax: { reducedRate: 15, reducedCeiling: 42500, normalRate: 25, paymentDelayMonths: 4 },
+    tax: { reducedRate: 15, reducedCeiling: 42500, normalRate: 25, paymentDelayMonths: 5, installments: true },
     payoutRatio: 0,
   };
 }

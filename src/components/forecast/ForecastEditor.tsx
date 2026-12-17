@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { computeForecast } from "@/lib/forecast/engine";
+import { SCENARIO_LABELS, applyScenario, computeAllScenarios } from "@/lib/forecast/scenarios";
+import type { ScenarioKey } from "@/lib/forecast/types";
 import { demoForecast } from "@/lib/forecast/defaults";
 import type { ForecastInput } from "@/lib/forecast/types";
 import { saveProject } from "@/app/actions";
@@ -24,11 +26,15 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
 
   const result = useMemo(() => {
     try {
-      return computeForecast(data);
+      return computeForecast(applyScenario(data, data.scenarios.active));
     } catch {
       return null;
     }
   }, [data]);
+  const allScenarios = useMemo(() => {
+    if (view !== "res") return null;
+    try { return computeAllScenarios(data); } catch { return null; }
+  }, [data, view]);
 
   // Sauvegarde automatique (1 s après la dernière modification)
   useEffect(() => {
@@ -80,6 +86,18 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
           {!readOnly && isEmpty && (
             <button className="btn-ghost" onClick={() => setData({ ...demoForecast(), companyName: data.companyName || dossier.name, report: data.report })}>Charger un exemple</button>
           )}
+          <div className="flex items-center rounded-md border border-slate-200 bg-white p-0.5" title="Scénario utilisé pour les états, le rapport et l'export">
+            {(["pessimiste", "central", "optimiste"] as ScenarioKey[]).map((k) => (
+              <button
+                key={k}
+                disabled={readOnly}
+                onClick={() => update((d) => { d.scenarios.active = k; })}
+                className={`btn py-1 text-xs ${data.scenarios.active === k ? (k === "pessimiste" ? "bg-red-50 text-red-700" : k === "optimiste" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-900") : "text-slate-500"}`}
+              >
+                {SCENARIO_LABELS[k]}
+              </button>
+            ))}
+          </div>
           <a className="btn-ghost" href={`/api/projets/${project.id}/export`}>Exporter Excel</a>
           <div className="flex rounded-md border border-slate-200 bg-white p-0.5">
             <button className={`btn ${view === "hyp" ? "bg-brand-600 text-white" : "text-slate-600"}`} onClick={() => setView("hyp")}>Hypothèses</button>
@@ -91,7 +109,7 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
 
       {view === "hyp" && <Hypotheses f={data} update={update} readOnly={readOnly} projectId={project.id} pennylane={pennylane} />}
       {view === "res" && (result
-        ? <Statements input={data} result={result} />
+        ? <Statements input={applyScenario(data, data.scenarios.active)} result={result} all={allScenarios} />
         : <div className="card p-6 text-sm text-red-600">Les hypothèses ne permettent pas le calcul. Vérifiez les montants saisis.</div>)}
       {view === "rapport" && <ReportPanel f={data} update={update} readOnly={readOnly} projectId={project.id} saved={readOnly || status === "saved"} />}
     </div>

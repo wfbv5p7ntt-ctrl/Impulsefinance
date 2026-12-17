@@ -7,6 +7,9 @@ import { FinTable } from "@/components/forecast/FinTable";
 import { CashChart, RevenueEbitdaChart, Waterfall, WcnChart, ebitdaBridge, resultWaterfall } from "@/components/forecast/charts";
 import { fmtEur, fmtPct } from "@/lib/format";
 import { loanSchedule } from "@/lib/forecast/engine";
+import type { ScenarioKey } from "@/lib/forecast/types";
+import { SCENARIO_LABELS } from "@/lib/forecast/scenarios";
+import { ScenarioAssumptions, ScenarioCashChart, ScenarioTable } from "@/components/forecast/ScenarioViews";
 
 const MODE_LABEL = { croissance: "Montant et croissance", manuel: "Montants par exercice", volume_prix: "Volume × prix", pct_ligne: "% d'une autre ligne" };
 const KIND_LABEL = { services: "Services", production: "Production", marchandises: "Marchandises" };
@@ -63,11 +66,12 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | number)[]
   );
 }
 
-export function Report({ input, result, branding, report }: {
+export function Report({ input, result, branding, report, all }: {
   input: ForecastInput;
   result: ForecastResult;
   branding: Branding;
   report: ReportSettings;
+  all?: Record<ScenarioKey, ForecastResult>;
 }) {
   const color = report.coverColor || branding.color;
   const on = (k: string) => !!report.sections[k];
@@ -165,6 +169,17 @@ export function Report({ input, result, branding, report }: {
         <div><div className="mb-1 text-[12px] font-medium">Du chiffre d'affaires au résultat net — {last.label}</div><Waterfall steps={resultWaterfall(last)} /></div>
         {ys.length > 1 && <div><div className="mb-1 text-[12px] font-medium">Passage de l'EBE {yl[0]} à {yl[yl.length - 1]}</div><Waterfall width={900} steps={ebitdaBridge(ys[0], last)} /></div>}
         <div><div className="mb-1 text-[12px] font-medium">Besoin en fonds de roulement</div><WcnChart months={result.months} /></div>
+      </div>
+    ));
+  }
+  if (on("scenarios") && all) {
+    add("scenarios", "Scénarios et sensibilité", (
+      <div className="space-y-5">
+        <ScenarioAssumptions input={input} compact />
+        <ScenarioTable all={all} unit={unit} compact />
+        <div><div className="mb-1 text-[12px] font-medium">Trésorerie mensuelle selon le scénario</div><ScenarioCashChart all={all} /></div>
+        <p className="text-[11px] text-slate-500">Les états financiers présentés dans ce dossier correspondent au scénario {SCENARIO_LABELS[input.scenarios.active].toLowerCase()}.</p>
+        <Comment text={c.scenarios} color={color} />
       </div>
     ));
   }
@@ -347,7 +362,7 @@ export function Report({ input, result, branding, report }: {
           <h1 className="mt-3 text-[40px] font-bold leading-tight">{company}</h1>
           <div className="mt-2 text-[17px] opacity-90">{yl[0]}{yl.length > 1 ? ` – ${yl[yl.length - 1]}` : ""}</div>
           <div className="mt-6 h-px w-20 bg-white/60" />
-          <div className="mt-6 text-[14px] opacity-90">{report.subtitle}</div>
+          <div className="mt-6 text-[14px] opacity-90">{report.subtitle}{input.scenarios.active !== "central" ? ` — scénario ${SCENARIO_LABELS[input.scenarios.active].toLowerCase()}` : ""}</div>
         </div>
         <div className="relative flex justify-between px-[18mm] pb-[12mm] text-[10px] uppercase tracking-wider opacity-80">
           <span>{report.confidential ? "Document confidentiel" : branding.firmName}</span>

@@ -6,7 +6,7 @@ import { ImageInput } from "@/components/ImageInput";
 import { Section } from "./fields";
 import type { Update } from "./Hypotheses";
 
-const COMMENTABLE = ["synthese", "visuels", "cr", "sig", "tresorerie", "bilan", "financement", "h_ca", "h_charges", "h_personnel", "h_invest", "h_financement"];
+const COMMENTABLE = ["synthese", "visuels", "scenarios", "cr", "sig", "tresorerie", "bilan", "financement", "h_ca", "h_charges", "h_personnel", "h_invest", "h_financement"];
 
 export function ReportPanel({ f, update, readOnly, projectId, saved }: { f: ForecastInput; update: Update; readOnly: boolean; projectId: string; saved: boolean }) {
   const r = f.report ?? defaultReport();

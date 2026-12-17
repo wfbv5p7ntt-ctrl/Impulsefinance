@@ -14,6 +14,11 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
   mensuel, bilan, plan de financement, indicateurs (marge d'EBE, CAF, seuil de rentabilité, BFR).
   Le moteur vérifie à chaque mois que **actif = passif** et que le plan de financement explique la variation de trésorerie.
 - **Import Pennylane** : la balance de l'exercice clos (API v2, `trial_balance`) alimente le bilan d'ouverture.
+- **Scénarios** pessimiste / central / optimiste : écarts paramétrables (CA, taux de coût variable, charges fixes,
+  masse salariale, délai clients) ; sélecteur du scénario présenté ; comparatif chiffré et graphique de trésorerie ;
+  section dédiée dans le rapport et onglet dans l'export Excel.
+- **Acomptes d'IS** : quatre acomptes de 25 % de l'IS de l'exercice précédent (réel N-1 pour le premier exercice),
+  dispense sous 3 000 €, solde ou remboursement après la clôture ; créance d'IS au bilan si les acomptes excèdent l'IS.
 - **Export Excel** des états.
 - **Multi-cabinets** : chaque cabinet est une organisation isolée par la sécurité de la base (RLS Postgres).
   Rôles : administrateur, collaborateur, lecture seule.
@@ -72,7 +77,8 @@ npm test                     # tests du moteur et du mapping Pennylane
 ## Hypothèses de calcul à connaître
 - Mois de 30 jours pour les délais de paiement ; créances et dettes d'ouverture réglées le premier mois.
 - Charges sociales et TVA payées M+1 ; salaires bruts décaissés le mois même.
-- IS calculé à la clôture, payé en une fois N mois après (pas d'acomptes en v0.1).
+- IS calculé à la clôture ; acomptes aux 3e, 6e, 9e et 12e mois de l'exercice ; solde 5 mois après une clôture au
+  31/12 (paramétrable). Les majorations éventuelles (contribution sociale de 3,3 %) ne sont pas modélisées.
 - Dividendes prélevés sur le résultat positif, versés 6 mois après la clôture.
 
 ## Feuille de route
