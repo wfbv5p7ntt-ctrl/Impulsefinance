@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getOrgContext, ORG_COOKIE, canEdit, type Role } from "@/lib/org";
 import { emptyForecast } from "@/lib/forecast/defaults";
-import type { ForecastInput } from "@/lib/forecast/types";
+import { emptyValuation } from "@/lib/valuation/defaults";
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -67,7 +67,10 @@ export async function createProject(formData: FormData) {
   const supabase = createClient();
   const { data: dossier } = await supabase.from("dossiers").select("name").eq("id", dossierId).single();
   const name = String(formData.get("name") ?? "").trim() || "Prévisionnel";
-  const data = type === "previsionnel" ? emptyForecast(dossier?.name ?? "") : {};
+  const data =
+    type === "previsionnel" ? emptyForecast(dossier?.name ?? "")
+    : type === "valorisation" ? emptyValuation(dossier?.name ?? "")
+    : {};
   const { data: created, error } = await supabase
     .from("projects")
     .insert({ org_id: ctx.orgId, dossier_id: dossierId, type, name, data, created_by: ctx.userId })
@@ -101,7 +104,7 @@ export async function deleteProject(formData: FormData) {
 }
 
 /** Sauvegarde automatique depuis l'éditeur (appel client). */
-export async function saveProject(id: string, name: string, data: ForecastInput) {
+export async function saveProject(id: string, name: string, data: unknown) {
   const { error } = await createClient().from("projects").update({ name, data }).eq("id", id);
   if (error) return { ok: false, error: error.message };
   return { ok: true, savedAt: new Date().toISOString() };

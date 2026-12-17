@@ -5,7 +5,7 @@ import Link from "next/link";
 import { computeForecast } from "@/lib/forecast/engine";
 import { SCENARIO_LABELS, applyScenario, computeAllScenarios } from "@/lib/forecast/scenarios";
 import type { ScenarioKey } from "@/lib/forecast/types";
-import { demoForecast } from "@/lib/forecast/defaults";
+import { DEFAULT_ATTESTATION, REPORT_SECTIONS, defaultReport, demoForecast } from "@/lib/forecast/defaults";
 import type { ForecastInput } from "@/lib/forecast/types";
 import { saveProject } from "@/app/actions";
 import { Hypotheses } from "./Hypotheses";
@@ -111,7 +111,21 @@ export function ForecastEditor({ project, dossier, readOnly, pennylane }: {
       {view === "res" && (result
         ? <Statements input={applyScenario(data, data.scenarios.active)} result={result} all={allScenarios} />
         : <div className="card p-6 text-sm text-red-600">Les hypothèses ne permettent pas le calcul. Vérifiez les montants saisis.</div>)}
-      {view === "rapport" && <ReportPanel f={data} update={update} readOnly={readOnly} projectId={project.id} saved={readOnly || status === "saved"} />}
+      {view === "rapport" && (
+        <ReportPanel
+          report={data.report ?? defaultReport()}
+          set={(fn) => update((d) => { d.report = d.report ?? defaultReport(); fn(d.report); })}
+          readOnly={readOnly}
+          projectId={project.id}
+          saved={readOnly || status === "saved"}
+          sections={REPORT_SECTIONS}
+          commentable={["synthese", "visuels", "scenarios", "cr", "sig", "tresorerie", "bilan", "financement", "h_ca", "h_charges", "h_personnel", "h_invest", "h_financement"]}
+          defaultAttestation={DEFAULT_ATTESTATION}
+          attestationTitle="Attestation de l'expert-comptable"
+          variablesHint="{societe} {debut} {fin} {ca1} {rn1} {cabinet}"
+          presentation={{ title: "Présentation de la société", hint: "Activité, historique, dirigeants, marché, projet financé…" }}
+        />
+      )}
     </div>
   );
 }

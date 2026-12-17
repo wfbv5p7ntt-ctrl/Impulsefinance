@@ -1,5 +1,6 @@
 import type { ExpenseLine, HistoryPL, OpeningBalance, RevenueLine, StaffLine } from "./forecast/types";
 import { newRevenueLine, uid } from "./forecast/defaults";
+import type { HistBS } from "./valuation/types";
 
 const BASE = "https://app.pennylane.com/api/external/v2";
 
@@ -47,6 +48,8 @@ export interface MappedBalance {
   equityInBooks: number;
   accountsCount: number;
   history: HistoryPL;
+  /** Bilan détaillé pour la valorisation */
+  valuationBS: HistBS;
   suggested: {
     revenues: RevenueLine[];
     expenses: ExpenseLine[];
@@ -86,6 +89,8 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
   };
   let loans = 0;
   let equity = 0;
+  let provisions = 0;
+  let currentAccounts = 0;
   const h: HistoryPL = { label: "Réel N-1", revenue: 0, consumption: 0, externalCharges: 0, taxes: 0, salaries: 0, socialCharges: 0, depreciation: 0, financialResult: 0, exceptionalResult: 0, incomeTax: 0 };
   const revenueBy = new Map<string, number>();
   const expenseBy = new Map<string, number>();
@@ -102,7 +107,8 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
     else if (c1 === "3") o.inventory += bal;
     else if (c1 === "5") o.cash += bal;
     else if (c2 === "16" || c2 === "17") loans += -bal;
-    else if (c1 === "1") equity += -bal; // capital, réserves, report, résultat, provisions
+    else if (c2 === "15") provisions += -bal;
+    else if (c1 === "1") equity += -bal; // capital, réserves, report à nouveau, résultat, subventions
     else if (c2 === "40") {
       if (bal < 0) o.payables += -bal;
       else o.otherAssets += bal;
@@ -112,6 +118,9 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
     } else if (c2 === "42" || c2 === "43" || c2 === "44") {
       if (bal < 0) o.taxSocialDebts += -bal;
       else o.otherAssets += bal;
+    } else if (n.startsWith("455")) {
+      currentAccounts += -bal;
+      o.otherDebts += -bal;
     } else if (c1 === "4") {
       if (bal < 0) o.otherDebts += -bal;
       else o.otherAssets += bal;
@@ -192,6 +201,20 @@ export function mapTrialBalance(rows: TrialBalanceRow[]): MappedBalance {
     equityInBooks: r2(equity),
     accountsCount: rows.length,
     history,
+    valuationBS: {
+      fixedAssetsNet: r2(o.fixedAssetsNet),
+      inventory: r2(o.inventory),
+      receivables: r2(o.receivables),
+      otherAssets: r2(o.otherAssets),
+      cash: r2(Math.max(0, o.cash)),
+      equity: r2(equity),
+      provisions: r2(provisions),
+      // Découvert bancaire (trésorerie négative) reclassé en dette financière
+      financialDebt: r2(loans + Math.max(0, -o.cash)),
+      currentAccounts: r2(currentAccounts),
+      operatingDebts: r2(o.payables + o.taxSocialDebts),
+      otherDebts: r2(o.otherDebts - currentAccounts),
+    },
     suggested: { revenues, expenses, staff, taxesAnnual: r2(h.taxes) },
   };
 }

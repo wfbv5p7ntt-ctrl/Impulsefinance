@@ -60,4 +60,22 @@ describe("mapping de la balance Pennylane", () => {
     expect(m.suggested.staff[0].employerRate).toBeCloseTo(41.67, 2);
     expect(m.suggested.taxesAnnual).toBe(2000);
   });
+
+  it("prépare le bilan détaillé de la valorisation", () => {
+    const m = mapTrialBalance([
+      row("101000", 0, 50000), row("151000", 0, 8000), row("164000", 0, 30000), row("455000", 0, 12000),
+      row("218300", 60000, 0), row("411000", 25000, 0), row("401000", 0, 9000), row("421000", 0, 4000),
+      row("512000", 28000, 0), row("706000", 0, 100000), row("641000", 100000, 0),
+    ]);
+    expect(m.valuationBS.equity).toBe(50000);
+    expect(m.valuationBS.provisions).toBe(8000);
+    expect(m.valuationBS.financialDebt).toBe(30000);
+    expect(m.valuationBS.currentAccounts).toBe(12000);
+    expect(m.valuationBS.operatingDebts).toBe(13000);
+    expect(m.valuationBS.otherDebts).toBe(0);
+    const b = m.valuationBS;
+    const actif = b.fixedAssetsNet + b.inventory + b.receivables + b.otherAssets + b.cash;
+    const passif = b.equity + b.provisions + b.financialDebt + b.currentAccounts + b.operatingDebts + b.otherDebts;
+    expect(actif).toBe(passif);
+  });
 });

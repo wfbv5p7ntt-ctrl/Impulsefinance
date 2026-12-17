@@ -1,17 +1,27 @@
 "use client";
 
-import type { ForecastInput, ReportSettings } from "@/lib/forecast/types";
-import { DEFAULT_ATTESTATION, REPORT_SECTIONS, defaultReport } from "@/lib/forecast/defaults";
+import type { ReportSettings } from "@/lib/forecast/types";
 import { ImageInput } from "@/components/ImageInput";
 import { Section } from "./fields";
-import type { Update } from "./Hypotheses";
 
-const COMMENTABLE = ["synthese", "visuels", "scenarios", "cr", "sig", "tresorerie", "bilan", "financement", "h_ca", "h_charges", "h_personnel", "h_invest", "h_financement"];
+export interface ReportPanelProps {
+  report: ReportSettings;
+  set: (fn: (r: ReportSettings) => void) => void;
+  readOnly: boolean;
+  projectId: string;
+  saved: boolean;
+  sections: { key: string; label: string; group: string }[];
+  /** Sections pouvant recevoir un commentaire */
+  commentable: string[];
+  defaultAttestation: string;
+  attestationTitle: string;
+  variablesHint: string;
+  /** Libellé et aide du texte de présentation (masqué si absent) */
+  presentation?: { title: string; hint: string };
+}
 
-export function ReportPanel({ f, update, readOnly, projectId, saved }: { f: ForecastInput; update: Update; readOnly: boolean; projectId: string; saved: boolean }) {
-  const r = f.report ?? defaultReport();
-  const set = (fn: (r: ReportSettings) => void) => update((d) => { d.report = d.report ?? defaultReport(); fn(d.report); });
-  const groups = [...new Set(REPORT_SECTIONS.map((s) => s.group))];
+export function ReportPanel({ report: r, set, readOnly, projectId, saved, sections, commentable, defaultAttestation, attestationTitle, variablesHint, presentation }: ReportPanelProps) {
+  const groups = [...new Set(sections.map((s) => s.group))];
 
   return (
     <fieldset disabled={readOnly} className="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -43,19 +53,21 @@ export function ReportPanel({ f, update, readOnly, projectId, saved }: { f: Fore
           </div>
         </Section>
 
-        <Section title="Présentation de la société" hint="Activité, historique, dirigeants, marché, projet financé…">
-          <textarea className="input min-h-[160px]" value={r.presentation} onChange={(e) => set((x) => { x.presentation = e.target.value; })} />
-        </Section>
+        {presentation && (
+          <Section title={presentation.title} hint={presentation.hint}>
+            <textarea className="input min-h-[160px]" value={r.presentation} onChange={(e) => set((x) => { x.presentation = e.target.value; })} />
+          </Section>
+        )}
 
-        <Section title="Attestation de l'expert-comptable" hint="Variables : {societe} {debut} {fin} {ca1} {rn1} {cabinet}" action={
-          !readOnly && <button type="button" className="btn-ghost text-xs" onClick={() => set((x) => { x.attestation = DEFAULT_ATTESTATION; })}>Texte par défaut</button>
+        <Section title={attestationTitle} hint={`Variables : ${variablesHint}`} action={
+          !readOnly && <button type="button" className="btn-ghost text-xs" onClick={() => set((x) => { x.attestation = defaultAttestation; })}>Texte par défaut</button>
         }>
           <textarea className="input min-h-[260px] text-[13px] leading-relaxed" value={r.attestation} onChange={(e) => set((x) => { x.attestation = e.target.value; })} />
         </Section>
 
         <Section title="Commentaires par section" hint="Affichés sous le tableau ou le graphique correspondant">
           <div className="space-y-3">
-            {REPORT_SECTIONS.filter((s) => COMMENTABLE.includes(s.key)).map((s) => (
+            {sections.filter((s) => commentable.includes(s.key)).map((s) => (
               <div key={s.key}>
                 <span className="label">{s.label}</span>
                 <textarea className="input" rows={2} value={r.comments[s.key] ?? ""} onChange={(e) => set((x) => { x.comments = { ...x.comments, [s.key]: e.target.value }; })} />
@@ -88,7 +100,7 @@ export function ReportPanel({ f, update, readOnly, projectId, saved }: { f: Fore
           {groups.map((g) => (
             <div key={g} className="mb-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-brand-700">{g}</div>
-              {REPORT_SECTIONS.filter((s) => s.group === g).map((s) => (
+              {sections.filter((s) => s.group === g).map((s) => (
                 <label key={s.key} className="flex items-center gap-2 py-0.5 text-sm text-slate-700">
                   <input type="checkbox" checked={r.sections[s.key] ?? false} onChange={(e) => set((x) => { x.sections = { ...x.sections, [s.key]: e.target.checked }; })} />
                   {s.label}

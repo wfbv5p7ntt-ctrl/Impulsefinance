@@ -2,8 +2,12 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeForecast } from "@/lib/forecast/defaults";
 import { applyScenario, computeAllScenarios } from "@/lib/forecast/scenarios";
+import { computeForecast } from "@/lib/forecast/engine";
+import { normalizeValuation } from "@/lib/valuation/defaults";
+import { computeValuation } from "@/lib/valuation/engine";
 import { normalizeBranding } from "@/lib/branding";
 import { Report } from "@/components/report/Report";
+import { ValuationReport } from "@/components/report/ValuationReport";
 import { PrintBar } from "@/components/report/PrintBar";
 
 export const dynamic = "force-dynamic";
@@ -12,24 +16,41 @@ export default async function RapportPage({ params }: { params: { id: string } }
   const supabase = createClient();
   const { data: p } = await supabase
     .from("projects")
-    .select("id, name, type, data, organizations(name, branding), dossiers(name)")
+    .select("id, name, type, data, dossier_id, organizations(name, branding), dossiers(name)")
     .eq("id", params.id)
     .maybeSingle();
-  if (!p || p.type !== "previsionnel") notFound();
+  if (!p || (p.type !== "previsionnel" && p.type !== "valorisation")) notFound();
   const org = p.organizations as any;
-  const central = normalizeForecast(p.data, (p.dossiers as any)?.name ?? "");
-  const all = computeAllScenarios(central);
-  const input = applyScenario(central, central.scenarios.active);
-  const result = all[central.scenarios.active];
+  const dossierName = (p.dossiers as any)?.name ?? "";
   const branding = normalizeBranding(org?.branding, org?.name ?? "");
-  const file = `${input.companyName || "Previsionnel"} - ${p.name}`.replace(/[^\p{L}\p{N} _.-]/gu, "");
+
+  let body: React.ReactNode;
+  let company: string;
+  if (p.type === "valorisation") {
+    const v = normalizeValuation(p.data, dossierName);
+    let forecast = null;
+    if (v.methods.dcf.source === "previsionnel" && v.methods.dcf.forecastProjectId) {
+      const { data: fp } = await supabase.from("projects").select("data").eq("id", v.methods.dcf.forecastProjectId).maybeSingle();
+      if (fp) {
+        const fi = normalizeForecast(fp.data, dossierName);
+        forecast = computeForecast(applyScenario(fi, fi.scenarios.active));
+      }
+    }
+    company = v.companyName || dossierName;
+    body = <ValuationReport v={v} r={computeValuation(v, forecast)} branding={branding} report={v.report!} />;
+  } else {
+    const central = normalizeForecast(p.data, dossierName);
+    const all = computeAllScenarios(central);
+    const input = applyScenario(central, central.scenarios.active);
+    company = input.companyName || dossierName;
+    body = <Report input={input} result={all[central.scenarios.active]} branding={branding} report={input.report!} all={all} />;
+  }
+  const file = `${company || "Rapport"} - ${p.name}`.replace(/[^\p{L}\p{N} _.-]/gu, "");
 
   return (
     <div className="min-h-screen bg-slate-200">
       <PrintBar backHref={`/projets/${p.id}`} fileName={file} />
-      <div className="py-8">
-        <Report input={input} result={result} branding={branding} report={input.report!} all={all} />
-      </div>
+      <div className="report-wrap py-8">{body}</div>
     </div>
   );
 }

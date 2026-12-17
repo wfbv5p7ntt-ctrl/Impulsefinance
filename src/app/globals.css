@@ -51,5 +51,6 @@ body { @apply bg-slate-50 text-slate-800 antialiased; }
   .report .a4 { box-shadow: none; height: 297mm; overflow: hidden; break-after: page; page-break-after: always; }
   .report .a4:last-child { break-after: auto; page-break-after: auto; }
   .min-h-screen { background: white !important; padding: 0 !important; }
+  .report-wrap { padding: 0 !important; margin: 0 !important; background: white !important; }
   .min-h-screen > div { padding: 0 !important; }
 }

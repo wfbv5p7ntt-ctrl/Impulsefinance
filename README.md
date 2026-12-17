@@ -1,6 +1,6 @@
 # Impulse Finance — Outils financiers
 
-Application web interne du cabinet : **prévisionnel** (disponible), **valorisation** et **reporting** (à venir).
+Application web interne du cabinet : **prévisionnel** et **valorisation** (disponibles), **reporting** (à venir).
 Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces étanches, pour les cabinets confrères.
 
 ## Fonctionnalités (v0.1)
@@ -23,6 +23,20 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
   des PME (CA ≤ 7 630 000 € et capital détenu à 75 % par des personnes physiques), payée avec les acomptes et le solde.
   Le taux réduit de 15 % est appliqué seulement si CA < 10 M€ et même condition de détention.
 - **Export Excel** des états.
+
+### Valorisation
+- **Diagnostic** en 8 rubriques (présentation, marché, concurrence, clients, moyens, équipe, juridique, SWOT et incidence
+  sur la valeur), avec suivi de complétude.
+- **Comptes historiques** sur 1 à 5 exercices (compte de résultat et bilan), importés de Pennylane exercice par exercice.
+- **Retraitements** (rémunération normative du dirigeant, loyers, non-récurrent…) avec effet d'impôt, et **normatif**
+  pondéré par exercice (IS recalculé, exceptionnel exclu au choix).
+- **Méthodes** : patrimoniale (ANC, ANCC, goodwill par la rente abrégée), multiples (CA, EBE, REX, PER),
+  capitalisation de la rentabilité, reprenabilité (capacité d'endettement d'un repreneur), DCF à partir du normatif ou
+  **du prévisionnel du dossier** (Gordon-Shapiro). Passage valeur d'entreprise → titres : dette nette, comptes
+  courants, ajustements.
+- **Synthèse** : méthodes retenues, pondérations, fourchette, valeur arrêtée, graphique comparatif.
+- **Rapport d'évaluation** PDF : lettre de l'évaluateur modifiable, synthèse, diagnostic, SWOT, comptes historiques,
+  retraitements et normatif, une page par méthode, conclusion — même charte que le prévisionnel.
 - **Multi-cabinets** : chaque cabinet est une organisation isolée par la sécurité de la base (RLS Postgres).
   Rôles : administrateur, collaborateur, lecture seule.
 
@@ -85,6 +99,5 @@ npm test                     # tests du moteur et du mapping Pennylane
 - Dividendes prélevés sur le résultat positif, versés 6 mois après la clôture.
 
 ## Feuille de route
-1. Valorisation : DCF à partir du prévisionnel, multiples (EBE, résultat d'exploitation), actif net corrigé, synthèse et rapport PDF.
-2. Reporting : balances mensuelles Pennylane, comparaison réel / budget, tableaux de bord.
+1. Reporting : balances mensuelles Pennylane, comparaison réel / budget, tableaux de bord.
 3. Export PDF du dossier prévisionnel aux couleurs du cabinet, scénarios (pessimiste / central / optimiste), acomptes d'IS.
