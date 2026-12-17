@@ -12,7 +12,8 @@ export function AppShell({ ctx, children }: { ctx: OrgContext; children: React.R
             <span className="text-sm font-semibold text-slate-900">Impulse Finance</span>
           </Link>
           <nav className="flex gap-1 text-sm">
-            <Link href="/" className="btn-ghost">Dossiers</Link>
+            <Link href="/" className="btn-ghost">Outils financiers</Link>
+            <Link href="/juridique" className="btn-ghost">Outils juridiques</Link>
             {ctx.role === "admin" || ctx.isPlatformAdmin ? (
               <Link href="/parametres" className="btn-ghost">Paramètres</Link>
             ) : null}

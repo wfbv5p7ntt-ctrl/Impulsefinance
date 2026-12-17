@@ -25,6 +25,10 @@ export default async function DossierPage({ params }: { params: { id: string } }
         <Link href="/" className="text-sm text-slate-500 hover:text-slate-800">← Dossiers</Link>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900">{d.name}</h1>
         {d.siren && <p className="text-sm text-slate-500">SIREN {d.siren}</p>}
+        <div className="mt-3 flex gap-1 border-b border-slate-200 text-sm">
+          <span className="-mb-px border-b-2 border-brand-600 px-3 py-2 font-medium text-brand-700">Outils financiers</span>
+          <Link href={`/dossiers/${d.id}/juridique`} className="-mb-px border-b-2 border-transparent px-3 py-2 text-slate-500 hover:text-slate-800">Juridique : dossier permanent et formalités</Link>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

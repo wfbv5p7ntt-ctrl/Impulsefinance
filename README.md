@@ -1,6 +1,7 @@
-# Impulse Finance — Outils financiers
+# Impulse Finance — Outils financiers et juridiques
 
-Application web interne du cabinet : **prévisionnel**, **valorisation** et **reporting**.
+Application web interne du cabinet, en deux briques : **Outils financiers** (prévisionnel, valorisation, reporting)
+et **Outils juridiques** (dossier permanent, formalités, actes, signature Yousign, dépôt INPI).
 Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces étanches, pour les cabinets confrères.
 
 ## Fonctionnalités (v0.1)
@@ -57,13 +58,48 @@ Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces �
   indicateurs de gestion (ticket moyen, ratio matières, RevPAR, sous-traitance, taux de marque, TJM, ARR, attrition…)
   et saisie mensuelle des données hors comptabilité.
 
+## Outils juridiques (v0.7)
+
+- **Dossier permanent** par société : identité, personnes (physiques et morales, filiation pour la non-condamnation),
+  répartition du capital (pleine propriété, nue-propriété, usufruit), dirigeants, commissaires aux comptes,
+  bénéficiaires effectifs, clauses statutaires, historique. **Import depuis le RNE de l'INPI** à partir du SIREN.
+- **Formalités** en 7 étapes : société → opérations → décision → actes → signature → dépôt INPI → clôture.
+  Familles : opérations courantes et exceptionnelles (AGOA, conventions, rémunération, mandats, CAC, capitaux propres,
+  dénomination, objet, siège, exercice, prorogation, clauses, capital, cessions, dissolution, liquidation, sommeil, TUP,
+  décisions libres, bénéficiaires effectifs), constitution (SAS, SASU, SARL, EURL, SCI, SC), transformation, actes
+  juridiques et administratifs, refonte des statuts. Mode « saisie d'opérations déjà réalisées » pour tenir l'historique.
+- **Actes rédigés par le cabinet** (aucun texte repris d'un éditeur) : procès-verbaux, décisions de l'associé unique ou
+  unanimes, décisions du dirigeant, convocation, feuille de présence, rapport de gestion, rapport sur les conventions,
+  statuts à jour ou constitutifs, annonce légale, déclaration de non-condamnation, attestation de domiciliation,
+  DBE, ordre de mouvement, acte de cession, pouvoir, extrait du registre. Aperçu, informations manquantes surlignées,
+  texte des résolutions modifiable, export **Word et PDF** et archive ZIP.
+  **Chaque modèle doit être relu et validé par un juriste du cabinet avant usage sur un dossier client.**
+- **Pennylane** : reprise du résultat, du chiffre d'affaires, des capitaux propres, du report à nouveau et de la
+  réserve légale pour l'approbation des comptes.
+- **Yousign** (API v3) : envoi des actes à signer avec placement automatique des cadres de signature, suivi par webhook,
+  actes signés archivés dans le stockage privé `actes`.
+- **Guichet unique INPI** (API mandataire) : création du brouillon de formalité ; pièces, paiement et validation se
+  terminent sur le guichet unique. La structure envoyée est à valider sur l'environnement de démonstration de l'INPI.
+- **Chaînage** : la clôture reporte les effets des opérations dans le dossier permanent (capital, siège, dirigeants…)
+  et ajoute l'opération à l'historique.
+
+### Mise en route des outils juridiques
+1. SQL Editor → exécuter `supabase/migrations/0003_juridique.sql` (après 0001 et 0002).
+2. Paramètres → Intégrations (administrateur du cabinet) :
+   - **Yousign** : clé API (commencer en bac à sable), puis dans Yousign déclarer le webhook
+     `https://app.impulse-finance.fr/api/yousign/webhook` et coller son secret.
+   - **INPI** : identifiant et mot de passe du compte e-procédures habilité à l'API (RNE et guichet unique mandataire),
+     environnement « Démonstration » pour les essais.
+3. Les clés sont stockées dans `org_secrets`, sans aucune lecture possible depuis le navigateur.
+
 ## Architecture
 
 | Élément | Choix |
 |---|---|
 | Interface et serveur | Next.js 14 (App Router), TypeScript, Tailwind |
 | Comptes et base | Supabase (Auth + Postgres avec Row Level Security), région UE |
-| Calculs | `src/lib/forecast/engine.ts` — TypeScript pur, testé (`npm test`) |
+| Calculs | `src/lib/forecast`, `valuation`, `reporting` — TypeScript pur, testé (`npm test`) |
+| Actes juridiques | `src/lib/legal` — catalogue des opérations, rédaction, statuts, rendu Word (docx) et PDF (pdfkit) |
 | Hébergement conseillé | Vercel, sur un sous-domaine du site du cabinet (ex. `app.impulse-finance.fr`) |
 
 ## Mise en route
