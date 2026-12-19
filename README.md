@@ -4,6 +4,8 @@ Application web interne du cabinet, en deux briques : **Outils financiers** (pr�
 et **Outils juridiques** (dossier permanent, formalités, actes, signature Yousign, dépôt INPI).
 Accès sur invitation uniquement, pour les collaborateurs et, dans des espaces étanches, pour les cabinets confrères.
 
+> [Architecture cible](./ARCHITECTURE.md) — Le passage à PostgreSQL sur VPS, Better Auth et Cloudflare R2 est prévu. Les instructions ci-dessous décrivent encore la version Supabase.
+
 ## Fonctionnalités (v0.1)
 
 - **Prévisionnel mensuel sur 1 à 10 ans** : chiffre d'affaires par activité (croissance, saisonnalité, TVA, coût d'achat),
